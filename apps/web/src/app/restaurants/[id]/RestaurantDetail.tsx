@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
+  Bookmark,
   Camera,
   CheckCircle2,
   ChevronLeft,
@@ -10,7 +11,6 @@ import {
   DollarSign,
   Edit3,
   Flame,
-  Heart,
   Info,
   Loader2,
   MapPin,
@@ -36,6 +36,7 @@ import {
   type RatingSummary,
   type Restaurant,
 } from "../../../lib/api";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getRestaurantImage } from "../../../lib/images";
 
 function ScoreBadge({ score }: { score: number | null }) {
@@ -83,6 +84,22 @@ export default function RestaurantDetail() {
   const [showRatingModal, setShowRatingModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+  const queryClient = useQueryClient();
+  const { data: wishlistIds } = useQuery({
+    queryKey: ["wishlist", "ids"],
+    queryFn: () => api.wishlist.ids(),
+    enabled: ready && !!user,
+  });
+  const isWishlisted = wishlistIds?.ids.includes(id) ?? false;
+
+  const wishlistMutation = useMutation({
+    mutationFn: (): Promise<unknown> =>
+      isWishlisted ? api.wishlist.remove(id) : api.wishlist.add(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["wishlist"] });
+    },
+  });
 
   // Rating State
   const [ratingScore, setRatingScore] = useState<number | null>(null);
@@ -404,8 +421,17 @@ export default function RestaurantDetail() {
                     </motion.div>
                   )}
                 </div>
-                <button className="flex h-14 w-14 items-center justify-center rounded-full border border-border bg-white text-muted transition hover:border-accent hover:text-accent group">
-                  <Heart className="h-6 w-6 group-hover:fill-accent" />
+                <button
+                  onClick={() => user && wishlistMutation.mutate()}
+                  disabled={!user || wishlistMutation.isPending}
+                  title={isWishlisted ? "Remove from Want to Visit" : "Want to Visit"}
+                  className={`flex h-14 w-14 items-center justify-center rounded-full border transition group ${isWishlisted ? "border-accent bg-accent text-white hover:bg-accent-strong" : "border-border bg-white text-muted hover:border-accent hover:text-accent"}`}
+                >
+                  {wishlistMutation.isPending ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : (
+                    <Bookmark className={`h-6 w-6 ${isWishlisted ? "fill-white" : "group-hover:fill-accent/20"}`} />
+                  )}
                 </button>
                 <button className="flex h-14 w-14 items-center justify-center rounded-full border border-border bg-white text-muted transition hover:border-foreground hover:text-foreground">
                   <Share2 className="h-6 w-6" />

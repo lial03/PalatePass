@@ -5,6 +5,17 @@ const nextConfig: NextConfig = {
     externalDir: true,
   },
   turbopack: {},
+  serverExternalPackages: [
+    "express",
+    "cors",
+    "cookie-parser",
+    "bcryptjs",
+    "jsonwebtoken",
+    "@prisma/client",
+    "prisma",
+    "zod",
+    "pg",
+  ],
   webpack: (config) => {
     config.resolve.extensionAlias = {
       ...(config.resolve.extensionAlias ?? {}),

@@ -28,7 +28,14 @@ export function NavBar() {
             href="/restaurants"
             className="text-muted transition-colors duration-200 hover:text-foreground focus-gentle rounded-md px-1"
           >
-            Restaurants
+            Explore
+          </Link>
+
+          <Link
+            href="/leaderboard"
+            className="text-muted transition-colors duration-200 hover:text-foreground focus-gentle rounded-md px-1"
+          >
+            Rankings
           </Link>
 
           {ready && user && (

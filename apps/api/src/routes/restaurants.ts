@@ -59,6 +59,63 @@ const createRatingSchema = z.object({
   }
 });
 
+// GET /restaurants/leaderboard — top restaurants ranked by community score
+restaurantsRouter.get("/leaderboard", async (request, response) => {
+  const city = typeof request.query.city === "string" ? request.query.city.trim() : undefined;
+  const cuisine = typeof request.query.cuisine === "string" ? request.query.cuisine.trim() : undefined;
+  const limit = Math.min(50, Math.max(1, Number(request.query.limit) || 20));
+
+  const where = {
+    ...(city ? { city: { contains: city, mode: "insensitive" as const } } : {}),
+    ...(cuisine ? { cuisine: { equals: cuisine, mode: "insensitive" as const } } : {}),
+    ratings: { some: {} },
+  };
+
+  type LeaderboardRow = {
+    id: string; name: string; city: string; cuisine: string; address: string;
+    lat: number | null; lng: number | null; sponsored: boolean;
+    ratings: { score: number }[];
+    _count: { ratings: number };
+  };
+
+  const rows = await prisma.restaurant.findMany({
+    where,
+    include: {
+      ratings: { select: { score: true } },
+      _count: { select: { ratings: true } },
+    },
+    take: 200,
+  }) as unknown as LeaderboardRow[];
+
+  const scored = rows.map((r) => {
+    const scores = r.ratings.map((x) => x.score);
+    const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
+    const bayesian = (avg * scores.length + 5 * 3) / (scores.length + 3);
+    return {
+      id: r.id,
+      name: r.name,
+      city: r.city,
+      cuisine: r.cuisine,
+      address: r.address,
+      lat: r.lat,
+      lng: r.lng,
+      sponsored: r.sponsored,
+      ratingCount: r._count.ratings,
+      averageScore: Math.round(avg * 10) / 10,
+      rankScore: Math.round(bayesian * 10) / 10,
+    };
+  });
+
+  scored.sort((a, b) => b.rankScore - a.rankScore);
+
+  const data = scored.slice(0, limit).map((item, index) => ({
+    rank: index + 1,
+    ...item,
+  }));
+
+  response.json({ data, meta: { city, cuisine, total: data.length } });
+});
+
 // GET /restaurants — list with optional filters and pagination
 restaurantsRouter.get("/", async (request, response) => {
   const cuisine = typeof request.query.cuisine === "string" ? request.query.cuisine : undefined;

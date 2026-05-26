@@ -54,7 +54,7 @@ authRouter.post("/register", async (request, response) => {
 
   response.cookie("pp_token", token, {
     httpOnly: true,
-    sameSite: "strict",
+    sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     maxAge: expiresAt - Date.now(),
   });
@@ -98,7 +98,7 @@ authRouter.post("/login", async (request, response) => {
 
   response.cookie("pp_token", token, {
     httpOnly: true,
-    sameSite: "strict",
+    sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     maxAge: expiresAt - Date.now(),
   });
@@ -144,7 +144,7 @@ authRouter.get("/me", requireAuth, async (request, response) => {
 authRouter.post("/logout", (_request, response) => {
   response.clearCookie("pp_token", {
     httpOnly: true,
-    sameSite: "strict",
+    sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
   });
   response.json({ ok: true });

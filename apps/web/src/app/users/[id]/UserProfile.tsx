@@ -8,8 +8,10 @@ import {
   List as ListIcon,
   Loader2,
   Lock,
+  MapPin,
   Settings,
   Star,
+  Trophy,
   UserCheck,
   UserPlus,
   Users,
@@ -180,7 +182,7 @@ export default function UserProfileComponent() {
   const [isFollowing, setIsFollowing] = useState(false);
   const [followLoading, setFollowLoading] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<"collections" | "ratings">(
+  const [activeTab, setActiveTab] = useState<"collections" | "ratings" | "rankings">(
     "collections",
   );
   const [showCreateList, setShowCreateList] = useState(false);
@@ -212,6 +214,7 @@ export default function UserProfileComponent() {
         isSelf ? api.lists.mine() : api.lists.userLists(id),
       ]);
       setProfile(pData);
+      setIsFollowing(pData.isFollowing ?? false);
       setLists(listRes.data || []);
       setTasteMatch(matchData?.score ?? null);
     } catch {
@@ -494,22 +497,230 @@ export default function UserProfileComponent() {
           <button
             onClick={() => setActiveTab("collections")}
             aria-label="View Collections"
-            className={`flex-1 flex items-center justify-center gap-2 rounded-full px-8 py-3.5 text-xs font-black uppercase tracking-[0.2em] transition-all ${activeTab === "collections" ? "bg-foreground text-background shadow-xl" : "text-muted hover:text-foreground"}`}
+            className={`flex-1 flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-xs font-black uppercase tracking-[0.2em] transition-all ${activeTab === "collections" ? "bg-foreground text-background shadow-xl" : "text-muted hover:text-foreground"}`}
           >
             <ListIcon className="h-4 w-4" /> Collections
           </button>
           <button
+            onClick={() => setActiveTab("rankings")}
+            aria-label="View Rankings"
+            className={`flex-1 flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-xs font-black uppercase tracking-[0.2em] transition-all ${activeTab === "rankings" ? "bg-foreground text-background shadow-xl" : "text-muted hover:text-foreground"}`}
+          >
+            <Trophy className="h-4 w-4" /> Rankings
+          </button>
+          <button
             onClick={() => setActiveTab("ratings")}
             aria-label="View Ratings"
-            className={`flex-1 flex items-center justify-center gap-2 rounded-full px-8 py-3.5 text-xs font-black uppercase tracking-[0.2em] transition-all ${activeTab === "ratings" ? "bg-foreground text-background shadow-xl" : "text-muted hover:text-foreground"}`}
+            className={`flex-1 flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-xs font-black uppercase tracking-[0.2em] transition-all ${activeTab === "ratings" ? "bg-foreground text-background shadow-xl" : "text-muted hover:text-foreground"}`}
           >
-            <Star className="h-4 w-4" /> Ratings
+            <Star className="h-4 w-4" /> Reviews
           </button>
         </div>
 
         <div className="mt-16">
           <AnimatePresence mode="wait">
-            {activeTab === "collections" ? (
+            {activeTab === "rankings" ? (
+              <motion.div
+                key="rankings"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                transition={{ duration: 0.4 }}
+              >
+                <div className="flex items-center justify-between mb-8">
+                  <h2 className="font-serif text-4xl font-bold text-foreground">
+                    Personal Rankings
+                  </h2>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FFD700]/10 text-[#FFD700]">
+                    <Trophy className="h-5 w-5" />
+                  </div>
+                </div>
+
+                {!profile.ratings || profile.ratings.length === 0 ? (
+                  <div className="rounded-section border border-dashed border-border bg-surface py-24 text-center">
+                    <Trophy className="mx-auto h-16 w-16 text-muted/10 mb-6" />
+                    <p className="font-serif text-2xl text-muted/40 italic">
+                      {isSelf
+                        ? "Rate restaurants to build your personal top list."
+                        : "No rankings shared yet."}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {[...profile.ratings]
+                      .sort((a, b) => b.score - a.score)
+                      .map((rating, index) => {
+                        const rank = index + 1;
+                        return (
+                          <motion.div
+                            key={rating.id}
+                            initial={{ opacity: 0, x: -16 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ delay: index * 0.04, type: "spring", stiffness: 280, damping: 28 }}
+                            className={`group flex items-center gap-5 rounded-2xl border p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg ${rank <= 3 ? "border-accent/20 bg-gradient-to-r from-accent/5 to-transparent" : "border-border bg-surface hover:bg-surface-strong"}`}
+                          >
+                            {/* Rank badge */}
+                            {rank === 1 ? (
+                              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#FFD700] shadow-lg shadow-yellow-400/30">
+                                <Trophy className="h-6 w-6 text-white" />
+                              </div>
+                            ) : rank === 2 ? (
+                              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#C0C0C0] shadow-md">
+                                <span className="font-serif text-lg font-black text-white">2</span>
+                              </div>
+                            ) : rank === 3 ? (
+                              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#CD7F32] shadow-md">
+                                <span className="font-serif text-lg font-black text-white">3</span>
+                              </div>
+                            ) : (
+                              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-border bg-surface">
+                                <span className="font-serif text-base font-bold text-muted">{rank}</span>
+                              </div>
+                            )}
+
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 mb-1">
+                                <span className="text-[0.65rem] font-black uppercase tracking-widest text-accent/70">
+                                  {rating.restaurant.cuisine}
+                                </span>
+                                <span className="text-muted/30">·</span>
+                                <span className="flex items-center gap-0.5 text-[0.65rem] font-medium text-muted">
+                                  <MapPin className="h-2.5 w-2.5" /> {rating.restaurant.city}
+                                </span>
+                              </div>
+                              <Link
+                                href={`/restaurants/${rating.restaurant.id}`}
+                                className="font-serif text-xl font-bold text-foreground group-hover:text-accent transition-colors block"
+                              >
+                                {rating.restaurant.name}
+                              </Link>
+                              {rating.notes && (
+                                <p className="mt-1 text-xs italic text-muted line-clamp-1">
+                                  &ldquo;{rating.notes}&rdquo;
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent text-white shadow-lg shadow-accent/20 border-2 border-background">
+                              <span className="font-serif text-base font-black">{rating.score}</span>
+                            </div>
+                          </motion.div>
+                        );
+                      })}
+                  </div>
+                )}
+              </motion.div>
+            ) : activeTab === "ratings" ? (
+              <motion.div
+                key="ratings"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                transition={{ duration: 0.4 }}
+              >
+                <div className="flex items-center justify-between mb-8">
+                  <h2 className="font-serif text-4xl font-bold text-foreground">
+                    Lenz History
+                  </h2>
+                  <div className="h-10 w-10 flex items-center justify-center rounded-full bg-accent/10 text-accent">
+                    <Flame className="h-5 w-5" />
+                  </div>
+                </div>
+
+                {!profile.ratings || profile.ratings.length === 0 ? (
+                  <div className="rounded-section border border-dashed border-border bg-surface py-24 text-center">
+                    <Star className="mx-auto h-16 w-16 text-muted/10 mb-6" />
+                    <p className="font-serif text-2xl text-muted/40 italic">
+                      {isSelf
+                        ? "Your epicurean lens is clear. Submit your first rating."
+                        : "No culinary evidence shared yet."}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid gap-6">
+                    {profile.ratings.map((rating) => (
+                      <div
+                        key={rating.id}
+                        className="group/rating relative overflow-hidden rounded-card border border-border bg-surface p-8 shadow-sm transition-all hover:shadow-premium hover:-translate-y-1"
+                      >
+                        <div className="flex flex-col sm:flex-row items-start justify-between gap-8">
+                          <div className="relative h-40 w-full sm:h-48 sm:w-48 shrink-0 overflow-hidden rounded-ui border border-border shadow-sm">
+                            <Image
+                              src={getRestaurantImage(
+                                rating.restaurant as RestaurantWithRatings,
+                              )}
+                              alt={rating.restaurant.name}
+                              fill
+                              unoptimized
+                              className="object-cover transition-transform duration-700 group-hover/rating:scale-110"
+                            />
+                          </div>
+                          <div className="flex-1">
+                            <div className="flex items-center gap-3 mb-2">
+                              <span className="text-xs font-black uppercase tracking-[0.2em] text-accent/80">
+                                {rating.restaurant.cuisine}
+                              </span>
+                              <span className="h-1 w-1 rounded-full bg-border" />
+                              <span className="text-xs font-black uppercase tracking-[0.2em] text-muted">
+                                {rating.restaurant.city}
+                              </span>
+                            </div>
+                            <Link
+                              href={`/restaurants/${rating.restaurant.id}`}
+                              aria-label={`View details for ${rating.restaurant.name}`}
+                              className="font-serif text-3xl font-bold text-foreground hover:text-accent transition-colors block mb-4"
+                            >
+                              {rating.restaurant.name}
+                            </Link>
+                            <p className="text-muted italic leading-relaxed line-clamp-3 font-serif">
+                              &ldquo;{rating.notes}&rdquo;
+                            </p>
+
+                            {rating.photoUrls &&
+                              rating.photoUrls.length > 0 && (
+                                <div className="mt-6 flex gap-2">
+                                  {rating.photoUrls
+                                    .slice(0, 4)
+                                    .map((url, idx) => (
+                                      <div
+                                        key={idx}
+                                        className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-border shadow-sm"
+                                      >
+                                        <Image
+                                          src={url}
+                                          alt="Review photo"
+                                          fill
+                                          unoptimized
+                                          className="object-cover"
+                                        />
+                                      </div>
+                                    ))}
+                                  {rating.photoUrls.length > 4 && (
+                                    <div className="h-14 w-14 flex items-center justify-center rounded-xl bg-surface-strong border border-border text-xs font-black text-muted">
+                                      +{rating.photoUrls.length - 4}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                          </div>
+
+                          <div className="flex flex-row sm:flex-col items-center justify-between sm:justify-start gap-4 shrink-0">
+                            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent text-white shadow-premium shadow-accent/20 border-4 border-background">
+                              <span className="font-serif text-xl font-black">
+                                {rating.score}
+                              </span>
+                            </div>
+                            <span className="text-xs font-bold uppercase tracking-[0.2em] text-muted">
+                              {new Date(rating.createdAt).toLocaleDateString()}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </motion.div>
+            ) : (
               <motion.div
                 key="collections"
                 initial={{ opacity: 0, y: 20 }}
@@ -646,116 +857,6 @@ export default function UserProfileComponent() {
                           </span>
                         </div>
                       </Link>
-                    ))}
-                  </div>
-                )}
-              </motion.div>
-            ) : (
-              <motion.div
-                key="ratings"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                transition={{ duration: 0.4 }}
-              >
-                <div className="flex items-center justify-between mb-8">
-                  <h2 className="font-serif text-4xl font-bold text-foreground">
-                    Lenz History
-                  </h2>
-                  <div className="h-10 w-10 flex items-center justify-center rounded-full bg-accent/10 text-accent">
-                    <Flame className="h-5 w-5" />
-                  </div>
-                </div>
-
-                {!profile.ratings || profile.ratings.length === 0 ? (
-                  <div className="rounded-section border border-dashed border-border bg-surface py-24 text-center">
-                    <Star className="mx-auto h-16 w-16 text-muted/10 mb-6" />
-                    <p className="font-serif text-2xl text-muted/40 italic">
-                      {isSelf
-                        ? "Your epicurean lens is clear. Submit your first rating."
-                        : "No culinary evidence shared yet."}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="grid gap-6">
-                    {profile.ratings.map((rating) => (
-                      <div
-                        key={rating.id}
-                        className="group/rating relative overflow-hidden rounded-card border border-border bg-surface p-8 shadow-sm transition-all hover:shadow-premium hover:-translate-y-1"
-                      >
-                        <div className="flex flex-col sm:flex-row items-start justify-between gap-8">
-                          <div className="relative h-40 w-full sm:h-48 sm:w-48 shrink-0 overflow-hidden rounded-ui border border-border shadow-sm">
-                            <Image
-                              src={getRestaurantImage(
-                                rating.restaurant as RestaurantWithRatings,
-                              )}
-                              alt={rating.restaurant.name}
-                              fill
-                              unoptimized
-                              className="object-cover transition-transform duration-700 group-hover/rating:scale-110"
-                            />
-                          </div>
-                          <div className="flex-1">
-                            <div className="flex items-center gap-3 mb-2">
-                              <span className="text-xs font-black uppercase tracking-[0.2em] text-accent/80">
-                                {rating.restaurant.cuisine}
-                              </span>
-                              <span className="h-1 w-1 rounded-full bg-border" />
-                              <span className="text-xs font-black uppercase tracking-[0.2em] text-muted">
-                                {rating.restaurant.city}
-                              </span>
-                            </div>
-                            <Link
-                              href={`/restaurants/${rating.restaurant.id}`}
-                              aria-label={`View details for ${rating.restaurant.name}`}
-                              className="font-serif text-3xl font-bold text-foreground hover:text-accent transition-colors block mb-4"
-                            >
-                              {rating.restaurant.name}
-                            </Link>
-                            <p className="text-muted italic leading-relaxed line-clamp-3 font-serif">
-                              &ldquo;{rating.notes}&rdquo;
-                            </p>
-
-                            {rating.photoUrls &&
-                              rating.photoUrls.length > 0 && (
-                                <div className="mt-6 flex gap-2">
-                                  {rating.photoUrls
-                                    .slice(0, 4)
-                                    .map((url, idx) => (
-                                      <div
-                                        key={idx}
-                                        className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-border shadow-sm"
-                                      >
-                                        <Image
-                                          src={url}
-                                          alt="Review photo"
-                                          fill
-                                          unoptimized
-                                          className="object-cover"
-                                        />
-                                      </div>
-                                    ))}
-                                  {rating.photoUrls.length > 4 && (
-                                    <div className="h-14 w-14 flex items-center justify-center rounded-xl bg-surface-strong border border-border text-xs font-black text-muted">
-                                      +{rating.photoUrls.length - 4}
-                                    </div>
-                                  )}
-                                </div>
-                              )}
-                          </div>
-
-                          <div className="flex flex-row sm:flex-col items-center justify-between sm:justify-start gap-4 shrink-0">
-                            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent text-white shadow-premium shadow-accent/20 border-4 border-background">
-                              <span className="font-serif text-xl font-black">
-                                {rating.score}
-                              </span>
-                            </div>
-                            <span className="text-xs font-bold uppercase tracking-[0.2em] text-muted">
-                              {new Date(rating.createdAt).toLocaleDateString()}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
                     ))}
                   </div>
                 )}

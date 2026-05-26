@@ -3,12 +3,14 @@ import cors from "cors";
 import express from "express";
 import { env } from "./config/env.js";
 import { prisma } from "./lib/prisma.js";
+import { activityRouter } from "./routes/activity.js";
 import { affiliateRouter } from "./routes/affiliate.js";
 import { authRouter } from "./routes/auth.js";
 import { listsRouter } from "./routes/lists.js";
 import { recommendationsRouter } from "./routes/recommendations.js";
 import { restaurantsRouter } from "./routes/restaurants.js";
 import { usersRouter } from "./routes/users.js";
+import { wishlistRouter } from "./routes/wishlist.js";
 
 
 const app = express();
@@ -34,12 +36,14 @@ app.get("/api/health", (_request, response) => {
 
 // Main API Router for Vercel compatibility
 const apiRouter = express.Router();
+apiRouter.use("/activity", activityRouter);
 apiRouter.use("/affiliate", affiliateRouter);
 apiRouter.use("/auth", authRouter);
+apiRouter.use("/lists", listsRouter);
 apiRouter.use("/recommendations", recommendationsRouter);
 apiRouter.use("/restaurants", restaurantsRouter);
 apiRouter.use("/users", usersRouter);
-apiRouter.use("/lists", listsRouter);
+apiRouter.use("/wishlist", wishlistRouter);
 
 // Apply the global /api prefix
 app.use("/api", apiRouter);

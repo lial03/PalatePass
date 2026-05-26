@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
+import { verifyAuthToken } from "../lib/jwt.js";
 import { requireAuth, type AuthenticatedRequest } from "../middleware/auth.js";
 
 const usersRouter = Router();
@@ -28,6 +29,15 @@ usersRouter.get("/search", async (request, response) => {
 });
 
 usersRouter.get("/:id", async (request, response) => {
+  const cookies = (request as any).cookies;
+  const cookieToken = cookies?.pp_token;
+  const header = request.header("authorization");
+  const rawToken = cookieToken ?? (header?.startsWith("Bearer ") ? header.slice(7).trim() : null);
+  let viewerUserId: string | null = null;
+  if (rawToken) {
+    try { viewerUserId = verifyAuthToken(rawToken).sub; } catch { /* ignore */ }
+  }
+
   const user = await prisma.user.findUnique({
     where: { id: request.params.id },
     select: {
@@ -89,6 +99,15 @@ usersRouter.get("/:id", async (request, response) => {
     .slice(0, 3)
     .map(([cuisine]) => cuisine);
 
+  let isFollowing = false;
+  if (viewerUserId && viewerUserId !== request.params.id) {
+    const follow = await prisma.follow.findUnique({
+      where: { followerId_followingId: { followerId: viewerUserId, followingId: request.params.id } },
+      select: { followerId: true },
+    });
+    isFollowing = !!follow;
+  }
+
   response.json({
     profile: {
       id: user.id,
@@ -96,6 +115,7 @@ usersRouter.get("/:id", async (request, response) => {
       bio: user.bio,
       avatarUrl: user.avatarUrl,
       createdAt: user.createdAt,
+      isFollowing,
       stats: {
         followersCount: user._count.followers,
         followingCount: user._count.following,

@@ -29,8 +29,8 @@ const AuthContext = createContext<AuthContextType>({
 });
 
 const STORAGE_KEY = "pp_auth";
-/** Log out after 15 minutes of inactivity. */
-const INACTIVITY_MS = 15 * 60 * 1000;
+/** Log out after 7 days of inactivity — matches JWT expiry. */
+const INACTIVITY_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ user: null });

@@ -23,6 +23,7 @@ model User {
   following    Follow[]     @relation("UserFollowing")
   lists           List[]
   affiliateClicks AffiliateClick[]
+  wishlistItems   WishlistItem[]
 }
 
 model Restaurant {
@@ -47,6 +48,7 @@ model Restaurant {
   ratings         Rating[]
   listItems       ListItem[]
   affiliateClicks AffiliateClick[]
+  wishlistItems   WishlistItem[]
 }
 
 model Rating {
@@ -108,6 +110,17 @@ model ListItem {
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
 
   @@unique([listId, restaurantId])
+}
+
+model WishlistItem {
+  id           String     @id @default(cuid())
+  userId       String
+  restaurantId String
+  createdAt    DateTime   @default(now())
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, restaurantId])
 }
 
 model AffiliateClick {

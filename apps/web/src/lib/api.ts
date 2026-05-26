@@ -1,6 +1,10 @@
-const rawApiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const rawApiBase = process.env.NEXT_PUBLIC_API_URL ?? "";
 const normalizedApiBase = rawApiBase.replace(/\/$/, "");
-const API_BASE = normalizedApiBase.endsWith("/api") ? normalizedApiBase : `${normalizedApiBase}/api`;
+const API_BASE = !normalizedApiBase
+  ? "/api"
+  : normalizedApiBase.endsWith("/api")
+  ? normalizedApiBase
+  : `${normalizedApiBase}/api`;
 
 export type ApiUser = {
   id: string;
@@ -78,6 +82,57 @@ export type Recommendation = {
   sampleNotes: string[];
 };
 
+export type WishlistRestaurant = {
+  id: string;
+  name: string;
+  city: string;
+  cuisine: string;
+  address: string;
+  lat: number | null;
+  lng: number | null;
+  ratingCount: number;
+  averageScore: number | null;
+};
+
+export type WishlistItem = {
+  id: string;
+  addedAt: string;
+  restaurant: WishlistRestaurant;
+};
+
+export type ActivityEvent =
+  | {
+      type: "rating";
+      id: string;
+      timestamp: string;
+      user: { id: string; displayName: string; avatarUrl: string | null };
+      restaurant: { id: string; name: string; city: string; cuisine: string };
+      score: number;
+      notes: string | null;
+    }
+  | {
+      type: "wishlist";
+      id: string;
+      timestamp: string;
+      user: { id: string; displayName: string; avatarUrl: string | null };
+      restaurant: { id: string; name: string; city: string; cuisine: string };
+    };
+
+export type LeaderboardEntry = {
+  rank: number;
+  id: string;
+  name: string;
+  city: string;
+  cuisine: string;
+  address: string;
+  lat: number | null;
+  lng: number | null;
+  sponsored: boolean;
+  ratingCount: number;
+  averageScore: number;
+  rankScore: number;
+};
+
 export type AffiliatePartner = "delivery" | "reservation";
 
 export type UserProfile = {
@@ -93,6 +148,7 @@ export type UserProfile = {
     averageRating: number | null;
     favoriteCuisines: string[];
   };
+  isFollowing?: boolean;
   ratings?: Array<RatingSummary & { restaurant: { id: string, name: string, cuisine: string, city: string } }>;
 };
 
@@ -228,6 +284,34 @@ export const api = {
         data: Recommendation[];
         meta: { followingCount: number; candidateRatings: number; limit: number };
       }>(`/recommendations/feed?limit=${limit}`),
+  },
+  wishlist: {
+    get: () => apiFetch<{ data: WishlistItem[] }>("/wishlist"),
+    ids: () => apiFetch<{ ids: string[] }>("/wishlist/ids"),
+    add: (restaurantId: string) =>
+      apiFetch<{ item: { id: string } }>(`/wishlist/${restaurantId}`, { method: "POST" }),
+    remove: (restaurantId: string) =>
+      apiFetch<{ ok: boolean }>(`/wishlist/${restaurantId}`, { method: "DELETE" }),
+  },
+  activity: {
+    feed: (limit = 30) =>
+      apiFetch<{
+        data: ActivityEvent[];
+        meta: { followingCount: number };
+      }>(`/activity/feed?limit=${limit}`),
+  },
+  leaderboard: {
+    get: (params?: { city?: string; cuisine?: string; limit?: number }) => {
+      const qs = new URLSearchParams();
+      if (params?.city) qs.set("city", params.city);
+      if (params?.cuisine) qs.set("cuisine", params.cuisine);
+      if (params?.limit) qs.set("limit", String(params.limit));
+      const query = qs.toString();
+      return apiFetch<{
+        data: LeaderboardEntry[];
+        meta: { city?: string; cuisine?: string; total: number };
+      }>(`/restaurants/leaderboard${query ? `?${query}` : ""}`);
+    },
   },
   affiliate: {
     trackClick: (body: {
