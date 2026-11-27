@@ -6,11 +6,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
+import { getAvatarUrl } from "../../lib/images";
 
-function getAvatarUrl(name: string) {
-  const cleanName = encodeURIComponent(name.trim() || "Foodie");
-  return `https://api.dicebear.com/7.x/initials/svg?seed=${cleanName}&backgroundColor=46200D,e7ecef,1e1e24&textColor=ffffff`;
-}
 
 export function UserSearch() {
   const [query, setQuery] = useState("");

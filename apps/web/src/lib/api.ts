@@ -36,6 +36,7 @@ export type Restaurant = {
   sponsored: boolean;
   averageScore: number | null;
   ratingCount: number;
+  coverPhotoUrl?: string | null;
   ratings?: RatingSummary[];
 };
 
@@ -52,10 +53,32 @@ export type RatingSummary = {
   userId: string;
   restaurantId: string;
   displayName: string;
+  avatarUrl?: string | null;
   createdAt: string;
 };
 
 export type RestaurantDetail = Restaurant;
+
+export type TagCount = { name: string; count: number };
+
+export type NearbyRestaurant = {
+  id: string;
+  name: string;
+  address: string;
+  city: string;
+  cuisine: string;
+  lat: number | null;
+  lng: number | null;
+  sponsored: boolean;
+  distanceKm: number;
+  averageScore: number | null;
+  ratingCount: number;
+};
+
+export type SimilarRestaurant = Omit<NearbyRestaurant, "distanceKm"> & {
+  sharedTags: string[];
+  reason: string;
+};
 
 export type RestaurantAnalytics = {
   ratingCount: number;
@@ -149,7 +172,16 @@ export type UserProfile = {
     favoriteCuisines: string[];
   };
   isFollowing?: boolean;
-  ratings?: Array<RatingSummary & { restaurant: { id: string, name: string, cuisine: string, city: string } }>;
+  ratings?: Array<{
+    id: string;
+    score: number;
+    notes: string | null;
+    photoUrls: string[];
+    budgetTier: string | null;
+    tags: string[];
+    createdAt: string;
+    restaurant: { id: string; name: string; cuisine: string; city: string };
+  }>;
 };
 
 async function apiFetch<T>(
@@ -236,6 +268,7 @@ export const api = {
       apiFetch<{ restaurant: RestaurantDetail; ratings: RatingSummary[] }>(
         `/restaurants/${id}`,
       ),
+    tags: () => apiFetch<{ data: TagCount[] }>("/restaurants/tags"),
     analytics: (id: string) =>
       apiFetch<{ analytics: RestaurantAnalytics }>(`/restaurants/${id}/analytics`),
     rate: (
@@ -284,6 +317,16 @@ export const api = {
         data: Recommendation[];
         meta: { followingCount: number; candidateRatings: number; limit: number };
       }>(`/recommendations/feed?limit=${limit}`),
+    nearby: (params: { lat: number; lng: number; radiusKm?: number; limit?: number }) => {
+      const qs = new URLSearchParams({ lat: String(params.lat), lng: String(params.lng) });
+      if (params.radiusKm) qs.set("radiusKm", String(params.radiusKm));
+      if (params.limit) qs.set("limit", String(params.limit));
+      return apiFetch<{ data: NearbyRestaurant[]; meta: { radiusKm: number; total: number } }>(
+        `/recommendations/nearby?${qs.toString()}`,
+      );
+    },
+    similar: (limit = 12) =>
+      apiFetch<{ data: SimilarRestaurant[]; meta: { basedOn: number } }>(`/recommendations/similar?limit=${limit}`),
   },
   wishlist: {
     get: () => apiFetch<{ data: WishlistItem[] }>("/wishlist"),

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "../context/AuthContext";
 import { motion, useScroll, useMotionValueEvent } from "framer-motion";
 import { useState } from "react";
@@ -9,6 +9,7 @@ import { useState } from "react";
 export function NavBar() {
   const { user, logout, ready } = useAuth();
   const router = useRouter();
+  const pathname = usePathname() ?? "";
 
   const { scrollY } = useScroll();
   const [scrolled, setScrolled] = useState(false);
@@ -25,36 +26,35 @@ export function NavBar() {
     router.push("/");
   }
 
+  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const navLink = (href: string, label: string) => (
+    <Link
+      href={href}
+      aria-current={isActive(href) ? "page" : undefined}
+      className={`relative focus-gentle rounded-md px-1 transition-colors duration-200 ${
+        isActive(href) ? "text-foreground after:absolute after:-bottom-1.5 after:left-1 after:right-1 after:h-0.5 after:rounded-full after:bg-accent" : "text-muted hover:text-foreground"
+      }`}
+    >
+      {label}
+    </Link>
+  );
+
   const navLinksNode = (
     <div className="flex items-center gap-6 text-sm font-medium whitespace-nowrap">
-      <Link href="/restaurants" className="text-muted transition-colors duration-200 hover:text-foreground focus-gentle rounded-md px-1">
-        Explore
-      </Link>
-      <Link href="/leaderboard" className="text-muted transition-colors duration-200 hover:text-foreground focus-gentle rounded-md px-1">
-        Rankings
-      </Link>
-      {ready && user && (
-        <Link href="/feed" className="text-muted transition-colors duration-200 hover:text-foreground focus-gentle rounded-md px-1">
-          Feed
-        </Link>
-      )}
+      {ready && user && navLink("/feed", "Feed")}
+      {navLink("/restaurants", "Explore")}
+      {navLink("/leaderboard", "Rankings")}
       {!ready ? null : user ? (
         <>
-          <Link href={`/users/${user.id}`} className="text-muted transition-colors duration-200 hover:text-foreground focus-gentle rounded-md px-1">
-            Profile
-          </Link>
-          <Link href="/settings" className="text-muted transition-colors duration-200 hover:text-foreground focus-gentle rounded-md px-1">
-            Settings
-          </Link>
+          {navLink(`/users/${user.id}`, "Profile")}
+          {navLink("/settings", "Settings")}
           <button onClick={handleLogout} className="rounded-full border border-border px-4 py-1.5 transition-colors duration-200 hover:bg-surface-strong/80 hover:text-accent focus-gentle cursor-pointer">
             Log out
           </button>
         </>
       ) : (
         <>
-          <Link href="/login" className="text-muted transition-colors duration-200 hover:text-foreground focus-gentle rounded-md px-1">
-            Log in
-          </Link>
+          {navLink("/login", "Log in")}
           <Link href="/register" className="rounded-full bg-accent px-5 py-2 text-white shadow-md shadow-accent/20 transition-all duration-300 hover:bg-accent-strong hover:shadow-lg hover:shadow-accent/30 focus-gentle cursor-pointer">
             Sign up
           </Link>

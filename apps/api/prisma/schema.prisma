@@ -1,5 +1,9 @@
 generator client {
   provider = "prisma-client-js"
+  // Load nested relations with a single SQL query (LATERAL JOINs) instead of one
+  // round-trip per relation. Every page is latency-bound to the database, so this
+  // matters far more than raw query cost.
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {

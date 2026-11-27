@@ -54,9 +54,9 @@ describe("users routes", () => {
       createdAt: now,
       _count: { followers: 4, following: 7, ratings: 3 },
       ratings: [
-        { score: 5, restaurant: { cuisine: "Italian" } },
-        { score: 4, restaurant: { cuisine: "Italian" } },
-        { score: 3, restaurant: { cuisine: "Thai" } },
+        { score: 5, tags: [], restaurant: { cuisine: "Italian" } },
+        { score: 4, tags: [], restaurant: { cuisine: "Italian" } },
+        { score: 3, tags: [], restaurant: { cuisine: "Thai" } },
       ],
     });
 

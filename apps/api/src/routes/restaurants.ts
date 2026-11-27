@@ -8,13 +8,13 @@ type RestaurantListRow = {
   countryCode: string | null; countryName: string | null; googlePlaceId: string | null; submissionNotes: string | null;
   lat: number | null; lng: number | null; createdBy: string; createdAt: Date; sponsored: boolean;
   _count: { ratings: number };
-  ratings: { score: number }[];
+  ratings: { photoUrls: string[] }[];
 };
 
 type RatingRow = {
   id: string; score: number; notes: string | null; userId: string; createdAt: Date;
   photoUrls: string[]; budgetTier: string | null; budgetAmount: number | null; budgetCurrency: string | null;
-  user: { id: string; displayName: string };
+  user: { id: string; displayName: string; avatarUrl: string | null };
   tags: { name: string }[];
 };
 
@@ -35,7 +35,7 @@ const createRestaurantSchema = z.object({
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
   placeId: z.string().optional(),
-  sponsored: z.boolean().optional(),
+  // NOTE: `sponsored` is intentionally not accepted from clients — it is a paid placement.
 });
 
 const createRatingSchema = z.object({
@@ -116,6 +116,19 @@ restaurantsRouter.get("/leaderboard", async (request, response) => {
   response.json({ data, meta: { city, cuisine, total: data.length } });
 });
 
+// GET /restaurants/tags — most-used tags across the community (for tag pickers)
+restaurantsRouter.get("/tags", async (_request, response) => {
+  const rows = await prisma.$queryRaw<{ name: string; count: bigint }[]>`
+    SELECT t.name, COUNT(rt."A") AS count
+    FROM "Tag" t
+    JOIN "_RatingTags" rt ON t.id = rt."B"
+    GROUP BY t.name
+    ORDER BY count DESC
+    LIMIT 24
+  `;
+  response.json({ data: rows.map((r) => ({ name: r.name, count: Number(r.count) })) });
+});
+
 // GET /restaurants — list with optional filters and pagination
 restaurantsRouter.get("/", async (request, response) => {
   const cuisine = typeof request.query.cuisine === "string" ? request.query.cuisine : undefined;
@@ -143,27 +156,38 @@ restaurantsRouter.get("/", async (request, response) => {
       : {}),
   };
 
-  const total = await prisma.restaurant.count({ where });
-  const restaurants = await prisma.restaurant.findMany({
+  // Independent queries run concurrently: each DB round-trip is the dominant cost.
+  const [total, restaurants] = await Promise.all([
+    prisma.restaurant.count({ where }),
+    prisma.restaurant.findMany({
     where,
     skip,
     take: limit,
     orderBy: [{ sponsored: "desc" }, { createdAt: "desc" }],
-    include: { 
-      _count: { select: { ratings: true } }, 
-      ratings: { 
-        select: { score: true, photoUrls: true },
-        take: 3,
-        orderBy: { createdAt: 'desc' }
-      } 
+    include: {
+      _count: { select: { ratings: true } },
+      // Only used to pick a cover photo; averages come from the aggregate below.
+      ratings: {
+        select: { photoUrls: true },
+        where: { photoUrls: { isEmpty: false } },
+        take: 1,
+        orderBy: { createdAt: "desc" },
+      },
     },
-  });
+  }),
+  ]);
+
+  const averages = restaurants.length
+    ? await prisma.rating.groupBy({
+        by: ["restaurantId"],
+        where: { restaurantId: { in: restaurants.map((r) => r.id) } },
+        _avg: { score: true },
+      })
+    : [];
+  const avgById = new Map(averages.map((a) => [a.restaurantId, a._avg.score]));
 
   const data = (restaurants as unknown as RestaurantListRow[]).map((r) => {
-    const avg =
-      r.ratings.length > 0
-        ? r.ratings.reduce((sum: number, rt: { score: number }) => sum + rt.score, 0) / r.ratings.length
-        : null;
+    const avg = avgById.get(r.id) ?? null;
     return {
       id: r.id,
       name: r.name,
@@ -181,6 +205,7 @@ restaurantsRouter.get("/", async (request, response) => {
       sponsored: r.sponsored,
       averageScore: avg !== null ? Math.round(avg * 10) / 10 : null,
       ratingCount: r._count.ratings,
+      coverPhotoUrl: r.ratings[0]?.photoUrls?.[0] ?? null,
     };
   });
 
@@ -213,7 +238,7 @@ restaurantsRouter.get("/:id", async (request, response) => {
     include: {
       ratings: {
         include: {
-          user: { select: { id: true, displayName: true } },
+          user: { select: { id: true, displayName: true, avatarUrl: true } },
           tags: { select: { name: true } },
         },
         orderBy: { createdAt: "desc" },
@@ -261,6 +286,7 @@ restaurantsRouter.get("/:id", async (request, response) => {
       tags: r.tags.map((t: TagName) => t.name),
       userId: r.userId,
       displayName: r.user.displayName,
+      avatarUrl: r.user.avatarUrl,
       createdAt: r.createdAt,
     })),
   });
@@ -272,48 +298,39 @@ restaurantsRouter.get("/:id/analytics", async (request, response) => {
     ? request.params.id[0]
     : request.params.id;
 
-  const restaurant = await prisma.restaurant.findUnique({
-    where: { id: restaurantIdParam },
-    select: { id: true },
-  });
+  const now = new Date();
+  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+  // One concurrent batch instead of five sequential round-trips.
+  const [restaurant, aggregate, last30Days, last7Days, tagsRows] = await Promise.all([
+    prisma.restaurant.findUnique({ where: { id: restaurantIdParam }, select: { id: true } }),
+    prisma.rating.aggregate({
+      where: { restaurantId: restaurantIdParam },
+      _avg: { score: true },
+      _count: { _all: true },
+    }),
+    prisma.rating.count({ where: { restaurantId: restaurantIdParam, createdAt: { gte: thirtyDaysAgo } } }),
+    prisma.rating.count({ where: { restaurantId: restaurantIdParam, createdAt: { gte: sevenDaysAgo } } }),
+    prisma.$queryRaw<{ name: string; count: bigint }[]>`
+      SELECT t.name, COUNT(r.id) as count
+      FROM "Tag" t
+      JOIN "_RatingTags" rt ON t.id = rt."B"
+      JOIN "Rating" r ON rt."A" = r.id
+      WHERE r."restaurantId" = ${restaurantIdParam}
+      GROUP BY t.name
+      ORDER BY count DESC
+      LIMIT 5
+    `,
+  ]);
 
   if (!restaurant) {
     response.status(404).json({ message: "Restaurant not found" });
     return;
   }
 
-  const aggregate = await prisma.rating.aggregate({
-    where: { restaurantId: restaurantIdParam },
-    _avg: { score: true },
-    _count: { _all: true }
-  });
-
   const ratingCount = aggregate._count._all;
   const averageScore = aggregate._avg.score !== null ? Math.round(aggregate._avg.score * 10) / 10 : null;
-
-  const now = new Date();
-  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-
-  const [last30Days, last7Days] = await Promise.all([
-    prisma.rating.count({
-      where: { restaurantId: restaurantIdParam, createdAt: { gte: thirtyDaysAgo } }
-    }),
-    prisma.rating.count({
-      where: { restaurantId: restaurantIdParam, createdAt: { gte: sevenDaysAgo } }
-    })
-  ]);
-
-  const tagsRows = await prisma.$queryRaw<{name: string, count: bigint}[]>`
-    SELECT t.name, COUNT(r.id) as count
-    FROM "Tag" t
-    JOIN "_RatingTags" rt ON t.id = rt."B"
-    JOIN "Rating" r ON rt."A" = r.id
-    WHERE r."restaurantId" = ${restaurantIdParam}
-    GROUP BY t.name
-    ORDER BY count DESC
-    LIMIT 5
-  `;
 
   const topTags = tagsRows.map(row => ({ name: row.name, count: Number(row.count) }));
 
@@ -356,9 +373,10 @@ restaurantsRouter.post(
     const userId = request.authUser!.id;
     const restaurantId = restaurant.id;
 
-    // Upsert tags
+    // Upsert tags (normalised + de-duplicated)
+    const uniqueTags = [...new Set(tags.map((t) => t.trim().toLowerCase()).filter(Boolean))];
     const tagRecords = await Promise.all(
-      tags.map((name) =>
+      uniqueTags.map((name) =>
         prisma.tag.upsert({
           where: { name: name.toLowerCase() },
           update: {},
@@ -472,7 +490,14 @@ restaurantsRouter.delete("/:id", requireAuth, async (request: AuthenticatedReque
     return;
   }
 
-  await prisma.restaurant.delete({ where: { id: restaurantIdParam } });
+  // Ratings, list items and affiliate clicks reference the restaurant with RESTRICT,
+  // so remove them in the same transaction (wishlist items cascade on their own).
+  await prisma.$transaction([
+    prisma.rating.deleteMany({ where: { restaurantId: restaurantIdParam } }),
+    prisma.listItem.deleteMany({ where: { restaurantId: restaurantIdParam } }),
+    prisma.affiliateClick.deleteMany({ where: { restaurantId: restaurantIdParam } }),
+    prisma.restaurant.delete({ where: { id: restaurantIdParam } }),
+  ]);
   response.status(204).end();
 });
 

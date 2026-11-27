@@ -9,6 +9,7 @@ export interface RestaurantWithRatings {
   id: string;
   name: string;
   cuisine: string;
+  coverPhotoUrl?: string | null;
   ratings?: Array<{
     photoUrls?: string[];
   }>;
@@ -51,7 +52,8 @@ const DEFAULT_RESTAURANT_IMAGE = "https://images.unsplash.com/photo-151724813546
 export function getRestaurantImage(restaurant: RestaurantWithRatings | null | undefined): string {
   if (!restaurant) return DEFAULT_RESTAURANT_IMAGE;
 
-  // 1. Try to find the most recent rating with a photo
+  // 1. Community photo (explicit cover first, then any rating photo)
+  if (restaurant.coverPhotoUrl) return restaurant.coverPhotoUrl;
   if (restaurant.ratings && restaurant.ratings.length > 0) {
     for (const rating of restaurant.ratings) {
       if (rating.photoUrls && rating.photoUrls.length > 0) {
@@ -72,4 +74,10 @@ export function getRestaurantImage(restaurant: RestaurantWithRatings | null | un
 
   // 3. Absolute fallback
   return DEFAULT_RESTAURANT_IMAGE;
+}
+
+/** Initials avatar used whenever a user has no uploaded photo. */
+export function getAvatarUrl(name: string) {
+  const cleanName = encodeURIComponent(name.trim() || "Foodie");
+  return `https://api.dicebear.com/7.x/initials/svg?seed=${cleanName}&backgroundColor=46200D,e7ecef,1e1e24&textColor=ffffff`;
 }

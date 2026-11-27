@@ -12,6 +12,10 @@ const { mockPrisma } = vi.hoisted(() => ({
     },
     rating: {
       findMany: vi.fn(),
+      groupBy: vi.fn(),
+    },
+    restaurant: {
+      findMany: vi.fn(),
     },
   },
 }));
@@ -35,6 +39,8 @@ describe("recommendations routes", () => {
   beforeEach(() => {
     mockPrisma.follow.findMany.mockReset();
     mockPrisma.rating.findMany.mockReset();
+    mockPrisma.rating.groupBy.mockReset();
+    mockPrisma.restaurant.findMany.mockReset();
   });
 
   it("returns 401 without auth", async () => {
@@ -45,6 +51,7 @@ describe("recommendations routes", () => {
 
   it("returns empty feed when user follows nobody", async () => {
     mockPrisma.follow.findMany.mockResolvedValueOnce([]);
+    mockPrisma.rating.findMany.mockResolvedValueOnce([]); // user's own ratings (none)
     mockPrisma.rating.findMany.mockResolvedValueOnce([]);
 
     const res = await request(makeTestApp())
@@ -62,6 +69,7 @@ describe("recommendations routes", () => {
       { followingId: "user_3" },
     ]);
 
+    mockPrisma.rating.findMany.mockResolvedValueOnce([]); // user's own ratings (none)
     mockPrisma.rating.findMany.mockResolvedValueOnce([
       {
         score: 5,
@@ -129,6 +137,7 @@ describe("recommendations routes", () => {
 
   it("respects feed limit", async () => {
     mockPrisma.follow.findMany.mockResolvedValueOnce([{ followingId: "user_2" }]);
+    mockPrisma.rating.findMany.mockResolvedValueOnce([]); // user's own ratings (none)
     mockPrisma.rating.findMany.mockResolvedValueOnce([
       {
         score: 5,
@@ -171,5 +180,86 @@ describe("recommendations routes", () => {
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(1);
     expect(res.body.meta.limit).toBe(1);
+  });
+
+  it("excludes restaurants the user has already rated from the feed", async () => {
+    mockPrisma.follow.findMany.mockResolvedValueOnce([{ followingId: "user_2" }]);
+    mockPrisma.rating.findMany
+      .mockResolvedValueOnce([{ restaurantId: "rest_seen" }])
+      .mockResolvedValueOnce([]);
+
+    await request(makeTestApp()).get("/recommendations/feed").set("Authorization", `Bearer ${token}`);
+
+    expect(mockPrisma.rating.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ restaurantId: { notIn: ["rest_seen"] } }),
+      }),
+    );
+  });
+
+  // --- nearby ---
+
+  it("rejects nearby requests without coordinates", async () => {
+    const res = await request(makeTestApp()).get("/recommendations/nearby");
+    expect(res.status).toBe(400);
+  });
+
+  it("ranks nearby restaurants by quality and drops ones outside the radius", async () => {
+    const base = { address: "x", city: "London", cuisine: "Thai", sponsored: false };
+    mockPrisma.restaurant.findMany.mockResolvedValueOnce([
+      { ...base, id: "close_ok", name: "Close OK", lat: 51.501, lng: -0.12 },
+      { ...base, id: "close_great", name: "Close Great", lat: 51.505, lng: -0.12 },
+      { ...base, id: "corner", name: "Bounding-box corner", lat: 51.5 + 0.13, lng: -0.12 + 0.2 },
+    ]);
+    mockPrisma.rating.groupBy.mockResolvedValueOnce([
+      { restaurantId: "close_ok", _avg: { score: 6 }, _count: { score: 4 } },
+      { restaurantId: "close_great", _avg: { score: 9 }, _count: { score: 10 } },
+    ]);
+
+    const res = await request(makeTestApp()).get("/recommendations/nearby?lat=51.5&lng=-0.12&radiusKm=15");
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((r: { id: string }) => r.id)).toEqual(["close_great", "close_ok"]);
+    expect(res.body.data[0].distanceKm).toBeCloseTo(0.6, 1);
+  });
+
+  // --- similar ---
+
+  it("requires auth for similar recommendations", async () => {
+    const res = await request(makeTestApp()).get("/recommendations/similar");
+    expect(res.status).toBe(401);
+  });
+
+  it("returns nothing similar until the user has loved somewhere", async () => {
+    mockPrisma.rating.findMany.mockResolvedValueOnce([
+      { score: 4, restaurantId: "r1", tags: [], restaurant: { name: "Meh", cuisine: "Thai" } },
+    ]);
+
+    const res = await request(makeTestApp()).get("/recommendations/similar").set("Authorization", `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([]);
+    expect(mockPrisma.restaurant.findMany).not.toHaveBeenCalled();
+  });
+
+  it("recommends unrated places matching loved cuisines and tags, with a reason", async () => {
+    mockPrisma.rating.findMany.mockResolvedValueOnce([
+      { score: 9, restaurantId: "r1", tags: [{ name: "spicy" }], restaurant: { name: "Thai Palace", cuisine: "Thai" } },
+    ]);
+    const base = { address: "x", city: "London", lat: null, lng: null, sponsored: false };
+    mockPrisma.restaurant.findMany.mockResolvedValueOnce([
+      { ...base, id: "thai2", name: "Thai Two", cuisine: "Thai", ratings: [{ score: 8, tags: [{ name: "spicy" }] }] },
+      { ...base, id: "sichuan", name: "Sichuan", cuisine: "Chinese", ratings: [{ score: 8, tags: [{ name: "spicy" }] }] },
+    ]);
+
+    const res = await request(makeTestApp()).get("/recommendations/similar").set("Authorization", `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((r: { id: string }) => r.id)).toEqual(["thai2", "sichuan"]);
+    expect(res.body.data[0].reason).toBe("Because you loved Thai Palace");
+    expect(res.body.data[1].sharedTags).toEqual(["spicy"]);
+    expect(mockPrisma.restaurant.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ id: { notIn: ["r1"] } }) }),
+    );
   });
 });

@@ -56,6 +56,9 @@ body {
     radial-gradient(circle at top right, rgba(192, 57, 43, 0.06), transparent 40%),
     radial-gradient(circle at bottom left, rgba(28, 25, 23, 0.02), transparent 40%),
     linear-gradient(180deg, #fdfbfa 0%, #faf7f2 100%);
+  /* Tile the noise at 200px. Unsized, the SVG turbulence filter was rendered
+     across the full page height, which is very expensive to paint. */
+  background-size: 200px 200px, auto, auto, auto;
 }
 
 a {
@@ -87,4 +90,35 @@ a {
 
 .focus-gentle:focus-visible {
   box-shadow: 0 0 0 4px rgba(192, 57, 43, 0.15);
+}
+
+/* Thin, on-brand scrollbars for horizontal photo strips, modals and menus */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(28, 25, 23, 0.18) transparent;
+}
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(28, 25, 23, 0.18);
+  border-radius: 999px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Respect users who ask for less motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -9,6 +9,7 @@ import {
   Loader2,
   Lock,
   MapPin,
+  QrCode,
   Settings,
   Star,
   Trophy,
@@ -20,13 +21,32 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Modal } from "../../../components/Modal";
+import { ShareQr } from "../../../components/ShareQr";
+import { TagList } from "../../../components/TagPicker";
 import { useAuth } from "../../../context/AuthContext";
 import { api, type List, type UserProfile } from "../../../lib/api";
 import {
+  getAvatarUrl,
   getRestaurantImage,
   type RestaurantWithRatings,
 } from "../../../lib/images";
+import {
+  applyReviewFilters,
+  DEFAULT_REVIEW_FILTERS,
+  ReviewFilters,
+  type ReviewFilterState,
+} from "./ReviewFilters";
+
+const PAGE_SIZE = 20;
+
+function tasteMatchCopy(score: number) {
+  if (score >= 80) return "Your tastes are remarkably in sync. Their picks are a safe bet for you.";
+  if (score >= 60) return "Strong overlap. You tend to love the same kinds of places.";
+  if (score >= 40) return "Some common ground, with a few surprises worth exploring.";
+  return "Different palates. A good way to find places outside your usual.";
+}
 
 function UserListModal({
   isOpen,
@@ -130,8 +150,7 @@ function UserListModal({
                     <div className="h-12 w-12 overflow-hidden rounded-xl border border-border bg-surface-strong shrink-0">
                       <Image
                         src={
-                          user.avatarUrl ||
-                          `https://api.dicebear.com/7.x/initials/svg?seed=${user.displayName}`
+                          user.avatarUrl || getAvatarUrl(user.displayName)
                         }
                         alt={user.displayName}
                         width={48}
@@ -162,11 +181,6 @@ function UserListModal({
   );
 }
 
-function getAvatarUrl(name: string) {
-  const cleanName = encodeURIComponent(name.trim() || "Foodie");
-  return `https://api.dicebear.com/7.x/initials/svg?seed=${cleanName}&backgroundColor=46200D,e7ecef,1e1e24&textColor=ffffff`;
-}
-
 export default function UserProfileComponent() {
   const params = useParams<{ id: string }>();
   const id = params?.id ?? "";
@@ -189,6 +203,11 @@ export default function UserProfileComponent() {
   const [newListName, setNewListName] = useState("");
   const [newListDesc, setNewListDesc] = useState("");
   const [creatingList, setCreatingList] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [createListError, setCreateListError] = useState<string | null>(null);
+  const [filters, setFilters] = useState<ReviewFilterState>(DEFAULT_REVIEW_FILTERS);
+  const [reviewLimit, setReviewLimit] = useState(PAGE_SIZE);
+  const [rankingLimit, setRankingLimit] = useState(PAGE_SIZE);
 
   const [modalConfig, setModalConfig] = useState<{
     isOpen: boolean;
@@ -201,6 +220,15 @@ export default function UserProfileComponent() {
   });
 
   const isSelf = currentUser?.id === id;
+
+  const allRatings = useMemo(() => profile?.ratings ?? [], [profile]);
+  const filteredRatings = useMemo(() => applyReviewFilters(allRatings, filters), [allRatings, filters]);
+  const rankedRatings = useMemo(() => [...allRatings].sort((a, b) => b.score - a.score), [allRatings]);
+
+  function updateFilters(next: ReviewFilterState) {
+    setFilters(next);
+    setReviewLimit(PAGE_SIZE);
+  }
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -271,6 +299,7 @@ export default function UserProfileComponent() {
     e.preventDefault();
     if (!newListName.trim()) return;
     setCreatingList(true);
+    setCreateListError(null);
     try {
       const { list } = await api.lists.create({
         name: newListName,
@@ -282,7 +311,7 @@ export default function UserProfileComponent() {
       setNewListName("");
       setNewListDesc("");
     } catch {
-      alert("Failed to create list");
+      setCreateListError("Couldn't create the collection. Please try again.");
     } finally {
       setCreatingList(false);
     }
@@ -362,7 +391,15 @@ export default function UserProfileComponent() {
             </div>
           </div>
 
-          <div className="flex justify-center sm:justify-end pb-2">
+          <div className="flex justify-center sm:justify-end gap-3 pb-2">
+            <button
+              onClick={() => setShareOpen(true)}
+              aria-label="Share profile"
+              title="Share profile"
+              className="focus-gentle flex h-12 w-12 items-center justify-center rounded-full border border-border bg-surface text-muted shadow-premium transition hover:border-accent hover:text-accent"
+            >
+              <QrCode className="h-5 w-5" />
+            </button>
             {isSelf ? (
               <button
                 onClick={() => router.push("/settings")}
@@ -410,7 +447,7 @@ export default function UserProfileComponent() {
                   Taste Compatibility
                 </h3>
                 <p className="mt-2 text-sm text-muted font-medium">
-                  Your culinary lenses are highly synchronized.
+                  {tasteMatchCopy(tasteMatch)}
                 </p>
               </div>
               <div className="relative z-10 flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-accent shadow-premium shadow-accent/40 ring-4 ring-accent/10">
@@ -547,8 +584,8 @@ export default function UserProfileComponent() {
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {[...profile.ratings]
-                      .sort((a, b) => b.score - a.score)
+                    {rankedRatings
+                      .slice(0, rankingLimit)
                       .map((rating, index) => {
                         const rank = index + 1;
                         return (
@@ -556,7 +593,7 @@ export default function UserProfileComponent() {
                             key={rating.id}
                             initial={{ opacity: 0, x: -16 }}
                             animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: index * 0.04, type: "spring", stiffness: 280, damping: 28 }}
+                            transition={{ delay: Math.min(index % PAGE_SIZE, 10) * 0.04, type: "spring", stiffness: 280, damping: 28 }}
                             className={`group flex items-center gap-5 rounded-2xl border p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg ${rank <= 3 ? "border-accent/20 bg-gradient-to-r from-accent/5 to-transparent" : "border-border bg-surface hover:bg-surface-strong"}`}
                           >
                             {/* Rank badge */}
@@ -607,6 +644,14 @@ export default function UserProfileComponent() {
                           </motion.div>
                         );
                       })}
+                    {rankedRatings.length > rankingLimit && (
+                      <button
+                        onClick={() => setRankingLimit((n) => n + PAGE_SIZE)}
+                        className="focus-gentle mx-auto mt-6 block rounded-full border border-border bg-surface px-8 py-3 text-xs font-black uppercase tracking-[0.2em] text-muted transition hover:border-accent hover:text-accent"
+                      >
+                        Show more ({rankedRatings.length - rankingLimit} left)
+                      </button>
+                    )}
                   </div>
                 )}
               </motion.div>
@@ -620,7 +665,7 @@ export default function UserProfileComponent() {
               >
                 <div className="flex items-center justify-between mb-8">
                   <h2 className="font-serif text-4xl font-bold text-foreground">
-                    Lenz History
+                    Review History
                   </h2>
                   <div className="h-10 w-10 flex items-center justify-center rounded-full bg-accent/10 text-accent">
                     <Flame className="h-5 w-5" />
@@ -637,8 +682,26 @@ export default function UserProfileComponent() {
                     </p>
                   </div>
                 ) : (
+                  <>
+                  <ReviewFilters
+                    ratings={allRatings}
+                    value={filters}
+                    onChange={updateFilters}
+                    resultCount={filteredRatings.length}
+                  />
+                  {filteredRatings.length === 0 && (
+                    <div className="rounded-section border border-dashed border-border bg-surface py-16 text-center">
+                      <p className="font-serif text-xl italic text-muted">No reviews match these filters.</p>
+                      <button
+                        onClick={() => updateFilters(DEFAULT_REVIEW_FILTERS)}
+                        className="mt-4 text-sm font-bold text-accent hover:underline"
+                      >
+                        Clear filters
+                      </button>
+                    </div>
+                  )}
                   <div className="grid gap-6">
-                    {profile.ratings.map((rating) => (
+                    {filteredRatings.slice(0, reviewLimit).map((rating) => (
                       <div
                         key={rating.id}
                         className="group/rating relative overflow-hidden rounded-card border border-border bg-surface p-8 shadow-sm transition-all hover:shadow-premium hover:-translate-y-1"
@@ -651,7 +714,7 @@ export default function UserProfileComponent() {
                               )}
                               alt={rating.restaurant.name}
                               fill
-                              unoptimized
+                              sizes="(min-width: 640px) 192px, 100vw"
                               className="object-cover transition-transform duration-700 group-hover/rating:scale-110"
                             />
                           </div>
@@ -672,9 +735,14 @@ export default function UserProfileComponent() {
                             >
                               {rating.restaurant.name}
                             </Link>
-                            <p className="text-muted italic leading-relaxed line-clamp-3 font-serif">
-                              &ldquo;{rating.notes}&rdquo;
-                            </p>
+                            {rating.notes ? (
+                              <p className="text-muted italic leading-relaxed line-clamp-3 font-serif">
+                                &ldquo;{rating.notes}&rdquo;
+                              </p>
+                            ) : (
+                              <p className="text-sm italic text-muted/60">Rated without notes.</p>
+                            )}
+                            <TagList tags={rating.tags} className="mt-4" />
 
                             {rating.photoUrls &&
                               rating.photoUrls.length > 0 && (
@@ -690,7 +758,7 @@ export default function UserProfileComponent() {
                                           src={url}
                                           alt="Review photo"
                                           fill
-                                          unoptimized
+                                          sizes="56px"
                                           className="object-cover"
                                         />
                                       </div>
@@ -718,6 +786,15 @@ export default function UserProfileComponent() {
                       </div>
                     ))}
                   </div>
+                  {filteredRatings.length > reviewLimit && (
+                    <button
+                      onClick={() => setReviewLimit((n) => n + PAGE_SIZE)}
+                      className="focus-gentle mx-auto mt-8 block rounded-full border border-border bg-surface px-8 py-3 text-xs font-black uppercase tracking-[0.2em] text-muted transition hover:border-accent hover:text-accent"
+                    >
+                      Show more ({filteredRatings.length - reviewLimit} left)
+                    </button>
+                  )}
+                  </>
                 )}
               </motion.div>
             ) : (
@@ -775,6 +852,11 @@ export default function UserProfileComponent() {
                             className="w-full rounded-card border border-border bg-background px-8 py-6 text-foreground outline-none focus:border-accent transition-all min-h-30 resize-none leading-relaxed"
                           />
                         </div>
+                        {createListError && (
+                          <p role="alert" className="rounded-2xl bg-red-50 px-5 py-3 text-sm font-medium text-red-700">
+                            {createListError}
+                          </p>
+                        )}
                         <div className="flex items-center gap-4 pt-4">
                           <button
                             type="submit"
@@ -865,6 +947,22 @@ export default function UserProfileComponent() {
           </AnimatePresence>
         </div>
       </motion.div>
+
+      <Modal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        eyebrow="Share profile"
+        title={isSelf ? "Your PalatePass" : profile.displayName}
+        size="max-w-xl"
+      >
+        <ShareQr
+          variant="plain"
+          title={`${profile.displayName} on PalatePass`}
+          description={`See ${profile.displayName}'s top restaurants, reviews and collections.`}
+          path={`/users/${profile.id}`}
+          downloadName={`${profile.displayName}-palatepass`}
+        />
+      </Modal>
 
       <AnimatePresence>
         {modalConfig.isOpen && (

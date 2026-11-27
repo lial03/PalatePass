@@ -4,6 +4,8 @@ import { motion } from "framer-motion";
 import { ArrowLeft, Loader2, Lock, Mail } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { safeNextPath, withNext } from "../../lib/navigation";
+import { useClientValue } from "../../lib/use-client-value";
 import { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { api } from "../../lib/api";
@@ -16,6 +18,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const switchHref = useClientValue(() => withNext("/register"), "/register");
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -24,7 +27,7 @@ export default function LoginPage() {
     try {
       const { user, expiresAt } = await api.auth.login({ email, password });
       login(user, expiresAt);
-      router.push("/feed");
+      router.push(safeNextPath() ?? "/feed");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {
@@ -164,7 +167,7 @@ export default function LoginPage() {
           <p className="mt-8 text-center text-sm font-medium text-muted">
             New to PalatePass?{" "}
             <Link
-              href="/register"
+              href={switchHref}
               className="text-accent underline transition hover:text-accent-strong"
             >
               Create an account

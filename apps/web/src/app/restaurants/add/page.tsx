@@ -12,6 +12,7 @@ import {
   Navigation,
   Plus,
   Star,
+  Tag as TagIcon,
   Utensils,
   Wallet,
   X,
@@ -19,7 +20,10 @@ import {
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { TagPicker } from "../../../components/TagPicker";
+import { useAuth } from "../../../context/AuthContext";
 import { api } from "../../../lib/api";
+import { authUrl } from "../../../lib/navigation";
 import { COUNTRIES } from "../../../lib/countries";
 
 function SearchableNameInput({
@@ -95,6 +99,12 @@ const BUDGET_TIERS = [
 
 export default function AddRestaurant() {
   const router = useRouter();
+  const { user, ready } = useAuth();
+
+  // Contributing requires an account; come straight back here after logging in.
+  useEffect(() => {
+    if (ready && !user) router.replace(authUrl("/login", "/restaurants/add"));
+  }, [ready, user, router]);
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState("");
   const [cuisine, setCuisine] = useState("");
@@ -112,6 +122,8 @@ export default function AddRestaurant() {
   const [budgetAmount, setBudgetAmount] = useState<string>("");
   const [budgetCurrency, setBudgetCurrency] = useState("USD");
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
+  const [tags, setTags] = useState<string[]>([]);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const onPlaceSelected = (place: google.maps.places.PlaceResult) => {
     if (place.name) setName(place.name);
@@ -164,6 +176,7 @@ export default function AddRestaurant() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setSubmitError(null);
 
     try {
       // 1. Create the base restaurant spot
@@ -175,8 +188,9 @@ export default function AddRestaurant() {
         countryCode,
         countryName: COUNTRIES.find((c) => c.code === countryCode)?.name || "",
         googlePlaceId,
-        lat: lat || 0,
-        lng: lng || 0,
+        // Only send real coordinates — never (0, 0) — so unmapped spots stay off the map.
+        lat: lat ?? undefined,
+        lng: lng ?? undefined,
       });
 
       // 2. Automatically submit the "Lend Your Lens" if a score is provided
@@ -184,6 +198,7 @@ export default function AddRestaurant() {
         await api.restaurants.rate(res.restaurant.id, {
           score,
           notes: notes.trim() || undefined,
+          tags,
           budgetTier:
             (budgetTier as "budget" | "mid" | "premium" | "luxury") ||
             undefined,
@@ -196,7 +211,7 @@ export default function AddRestaurant() {
       router.push(`/restaurants/${res.restaurant.id}`);
     } catch (err) {
       console.error("Failed to add spot:", err);
-      alert("Failed to add spot. Please try again.");
+      setSubmitError(err instanceof Error ? err.message : "Couldn't add this spot. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -338,6 +353,13 @@ export default function AddRestaurant() {
                     </div>
                   </div>
 
+                  <div className="space-y-5">
+                    <label className="flex items-center gap-2.5 text-xs font-black uppercase tracking-[0.2em] text-muted">
+                      <TagIcon className="h-4 w-4" /> Describe it in tags
+                    </label>
+                    <TagPicker value={tags} onChange={setTags} />
+                  </div>
+
                   <div className="space-y-6">
                     <label className="flex items-center gap-2.5 text-xs font-black uppercase tracking-[0.2em] text-muted">
                       <Wallet className="h-4 w-4" /> Spend & Budget
@@ -375,9 +397,11 @@ export default function AddRestaurant() {
                         onChange={(e) => setBudgetCurrency(e.target.value)}
                         className="rounded-3xl border border-border bg-background px-8 py-5 text-lg font-bold text-foreground outline-none focus:border-accent/50 transition-all appearance-none cursor-pointer"
                       >
-                        <option value="USD">USD</option>
-                        <option value="EUR">EUR</option>
-                        <option value="GBP">GBP</option>
+                        {["USD", "EUR", "GBP", "KES", "RWF", "NGN", "ZAR"].map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
                       </select>
                     </div>
                   </div>
@@ -442,6 +466,11 @@ export default function AddRestaurant() {
               </div>
             </div>
 
+            {submitError && (
+              <p role="alert" className="rounded-2xl bg-red-50 px-5 py-4 text-sm font-medium text-red-700">
+                {submitError}
+              </p>
+            )}
             <button
               id="btn-submit-spot"
               type="submit"
@@ -451,7 +480,7 @@ export default function AddRestaurant() {
               {loading ? (
                 <Loader2 className="mx-auto h-8 w-8 animate-spin" />
               ) : (
-                "Deploy Spot to Treasury"
+                "Add spot"
               )}
             </button>
           </form>

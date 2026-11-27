@@ -8,6 +8,9 @@ const now = new Date("2026-03-15T12:00:00.000Z");
 const { mockPrisma } = vi.hoisted(() => ({
   mockPrisma: {
     $queryRaw: vi.fn(),
+    $transaction: vi.fn(async (ops: unknown[]) => Promise.all(ops)),
+    listItem: { deleteMany: vi.fn() },
+    affiliateClick: { deleteMany: vi.fn() },
     restaurant: {
       count: vi.fn(),
       findMany: vi.fn(),
@@ -90,8 +93,9 @@ describe("restaurants routes", () => {
   it("lists restaurants", async () => {
     mockPrisma.restaurant.count.mockResolvedValueOnce(1);
     mockPrisma.restaurant.findMany.mockResolvedValueOnce([
-      { ...sampleRestaurant, _count: { ratings: 2 }, ratings: [{ score: 4 }, { score: 5 }] },
+      { ...sampleRestaurant, _count: { ratings: 2 }, ratings: [{ photoUrls: ["https://img/1.jpg"] }] },
     ]);
+    mockPrisma.rating.groupBy.mockResolvedValueOnce([{ restaurantId: "rest_1", _avg: { score: 4.5 } }]);
 
     const res = await request(makeTestApp()).get("/restaurants");
 
@@ -99,6 +103,7 @@ describe("restaurants routes", () => {
     expect(res.body.data).toHaveLength(1);
     expect(res.body.data[0].name).toBe("Bella Cucina");
     expect(res.body.data[0].averageScore).toBe(4.5);
+    expect(res.body.data[0].coverPhotoUrl).toBe("https://img/1.jpg");
     expect(res.body.total).toBe(1);
   });
 
@@ -384,6 +389,22 @@ describe("restaurants routes", () => {
       .set("Authorization", `Bearer ${token}`);
 
     expect(res.status).toBe(204);
+    // Dependent rows are removed first so FK constraints don't block the delete.
+    expect(mockPrisma.rating.deleteMany).toHaveBeenCalledWith({ where: { restaurantId: "rest_1" } });
+    expect(mockPrisma.listItem.deleteMany).toHaveBeenCalledWith({ where: { restaurantId: "rest_1" } });
+    expect(mockPrisma.affiliateClick.deleteMany).toHaveBeenCalledWith({ where: { restaurantId: "rest_1" } });
+  });
+
+  it("ignores client attempts to self-sponsor a restaurant", async () => {
+    mockPrisma.restaurant.create.mockResolvedValueOnce(sampleRestaurant);
+
+    await request(makeTestApp())
+      .post("/restaurants")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ name: "Sneaky", address: "1 St", city: "London", cuisine: "Thai", sponsored: true });
+
+    const data = mockPrisma.restaurant.create.mock.calls[0][0].data;
+    expect(data).not.toHaveProperty("sponsored");
   });
 
   it("returns 403 deleting a restaurant as non-creator", async () => {

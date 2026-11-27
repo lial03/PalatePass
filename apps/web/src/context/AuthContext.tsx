@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { api, type ApiUser } from "../lib/api";
 
 type AuthState = { user: ApiUser | null };
@@ -33,6 +34,7 @@ const STORAGE_KEY = "pp_auth";
 const INACTIVITY_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [state, setState] = useState<AuthState>({ user: null });
   const [ready, setReady] = useState(false);
   const expiryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -52,9 +54,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     clearTimers();
     setState({ user: null });
+    // Drop every cached query so the next person on this browser never sees this user's data.
+    queryClient.clear();
     localStorage.removeItem(STORAGE_KEY);
     api.auth.logout().catch(() => {});
-  }, [clearTimers]);
+  }, [clearTimers, queryClient]);
 
   const resetInactivityTimer = useCallback(() => {
     if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
@@ -121,10 +125,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (user: ApiUser, expiresAt: number) => {
       const valid = startTimers(expiresAt);
       if (!valid) return;
+      queryClient.clear();
       setState({ user });
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ user, expiresAt }));
     },
-    [startTimers],
+    [startTimers, queryClient],
   );
 
   const refreshUser = useCallback(async () => {

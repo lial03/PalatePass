@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { safeNextPath, withNext } from "../../lib/navigation";
+import { useClientValue } from "../../lib/use-client-value";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { User, Mail, Lock, Loader2, ArrowRight } from "lucide-react";
@@ -16,6 +18,7 @@ export default function RegisterPage() {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const switchHref = useClientValue(() => withNext("/login"), "/login");
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -25,7 +28,7 @@ export default function RegisterPage() {
       await api.auth.register({ email, password, displayName: name });
       const { user, expiresAt } = await api.auth.login({ email, password });
       login(user, expiresAt);
-      router.push("/feed");
+      router.push(safeNextPath() ?? "/feed");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed");
     } finally {
@@ -148,7 +151,7 @@ export default function RegisterPage() {
           <p className="mt-8 text-center text-sm font-medium text-muted">
             Already have an account?{" "}
             <Link
-              href="/login"
+              href={switchHref}
               className="text-accent underline transition hover:text-accent-strong"
             >
               Sign In

@@ -38,7 +38,16 @@ usersRouter.get("/:id", async (request, response) => {
     try { viewerUserId = verifyAuthToken(rawToken).sub; } catch { /* ignore */ }
   }
 
-  const user = await prisma.user.findUnique({
+  const isFollowingPromise =
+    viewerUserId && viewerUserId !== request.params.id
+      ? prisma.follow.findUnique({
+          where: { followerId_followingId: { followerId: viewerUserId, followingId: request.params.id } },
+          select: { followerId: true },
+        })
+      : Promise.resolve(null);
+
+  const [user, followRow] = await Promise.all([
+    prisma.user.findUnique({
     where: { id: request.params.id },
     select: {
       id: true,
@@ -60,7 +69,9 @@ usersRouter.get("/:id", async (request, response) => {
           score: true,
           notes: true,
           photoUrls: true,
+          budgetTier: true,
           createdAt: true,
+          tags: { select: { name: true } },
           restaurant: {
             select: {
               id: true,
@@ -72,7 +83,9 @@ usersRouter.get("/:id", async (request, response) => {
         },
       },
     },
-  });
+  }),
+    isFollowingPromise,
+  ]);
 
   if (!user) {
     response.status(404).json({ message: "User not found" });
@@ -99,14 +112,7 @@ usersRouter.get("/:id", async (request, response) => {
     .slice(0, 3)
     .map(([cuisine]) => cuisine);
 
-  let isFollowing = false;
-  if (viewerUserId && viewerUserId !== request.params.id) {
-    const follow = await prisma.follow.findUnique({
-      where: { followerId_followingId: { followerId: viewerUserId, followingId: request.params.id } },
-      select: { followerId: true },
-    });
-    isFollowing = !!follow;
-  }
+  const isFollowing = !!followRow;
 
   response.json({
     profile: {
@@ -123,11 +129,14 @@ usersRouter.get("/:id", async (request, response) => {
         averageRating,
         favoriteCuisines,
       },
-      ratings: (user.ratings as any[]).slice(0, 20).map(r => ({
+      // Full history (capped) so rankings and filters see every rating, not just recent ones.
+      ratings: (user.ratings as any[]).slice(0, 500).map(r => ({
         id: r.id,
         score: r.score,
         notes: r.notes,
         photoUrls: r.photoUrls,
+        budgetTier: r.budgetTier,
+        tags: (r.tags as { name: string }[]).map((t) => t.name),
         createdAt: r.createdAt,
         restaurant: {
             id: r.restaurant.id,
