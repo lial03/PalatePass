@@ -65,53 +65,53 @@ restaurantsRouter.get("/leaderboard", async (request, response) => {
   const cuisine = typeof request.query.cuisine === "string" ? request.query.cuisine.trim() : undefined;
   const limit = Math.min(50, Math.max(1, Number(request.query.limit) || 20));
 
-  const where = {
+  const restaurantFilter = {
     ...(city ? { city: { contains: city, mode: "insensitive" as const } } : {}),
     ...(cuisine ? { cuisine: { equals: cuisine, mode: "insensitive" as const } } : {}),
-    ratings: { some: {} },
   };
 
-  type LeaderboardRow = {
-    id: string; name: string; city: string; cuisine: string; address: string;
-    lat: number | null; lng: number | null; sponsored: boolean;
-    ratings: { score: number }[];
-    _count: { ratings: number };
-  };
-
-  const rows = await prisma.restaurant.findMany({
-    where,
-    include: {
-      ratings: { select: { score: true } },
-      _count: { select: { ratings: true } },
-    },
-    take: 200,
-  }) as unknown as LeaderboardRow[];
-
-  const scored = rows.map((r) => {
-    const scores = r.ratings.map((x) => x.score);
-    const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
-    const bayesian = (avg * scores.length + 5 * 3) / (scores.length + 3);
-    return {
-      id: r.id,
-      name: r.name,
-      city: r.city,
-      cuisine: r.cuisine,
-      address: r.address,
-      lat: r.lat,
-      lng: r.lng,
-      sponsored: r.sponsored,
-      ratingCount: r._count.ratings,
-      averageScore: Math.round(avg * 10) / 10,
-      rankScore: Math.round(bayesian * 10) / 10,
-    };
+  // Aggregate across ALL matching restaurants in the database, then rank.
+  const groups = await prisma.rating.groupBy({
+    by: ["restaurantId"],
+    where: { restaurant: restaurantFilter },
+    _avg: { score: true },
+    _count: { score: true },
   });
 
-  scored.sort((a, b) => b.rankScore - a.rankScore);
+  // Bayesian average: pulls low-sample restaurants toward a prior of 5 with weight 3.
+  const PRIOR_MEAN = 5;
+  const PRIOR_WEIGHT = 3;
+  const ranked = groups
+    .map((g) => {
+      const count = g._count.score;
+      const avg = g._avg.score ?? 0;
+      return {
+        restaurantId: g.restaurantId,
+        count,
+        avg,
+        bayesian: (avg * count + PRIOR_MEAN * PRIOR_WEIGHT) / (count + PRIOR_WEIGHT),
+      };
+    })
+    .sort((a, b) => b.bayesian - a.bayesian || b.count - a.count)
+    .slice(0, limit);
 
-  const data = scored.slice(0, limit).map((item, index) => ({
-    rank: index + 1,
-    ...item,
-  }));
+  const restaurants = await prisma.restaurant.findMany({
+    where: { id: { in: ranked.map((r) => r.restaurantId) } },
+    select: { id: true, name: true, city: true, cuisine: true, address: true, lat: true, lng: true, sponsored: true },
+  });
+  const byId = new Map(restaurants.map((r) => [r.id, r]));
+
+  const data = ranked.flatMap((r) => {
+    const restaurant = byId.get(r.restaurantId);
+    return restaurant
+      ? [{
+          ...restaurant,
+          ratingCount: r.count,
+          averageScore: Math.round(r.avg * 10) / 10,
+          rankScore: Math.round(r.bayesian * 10) / 10,
+        }]
+      : [];
+  }).map((item, index) => ({ rank: index + 1, ...item }));
 
   response.json({ data, meta: { city, cuisine, total: data.length } });
 });

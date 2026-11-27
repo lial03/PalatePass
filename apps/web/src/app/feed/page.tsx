@@ -6,7 +6,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { Star, MapPin, Bookmark, Loader2, Activity } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { api, type Recommendation, type ActivityEvent } from "../../lib/api";
+import { api, type Recommendation } from "../../lib/api";
 
 function getPlaceholderImage(id: string) {
   return `https://picsum.photos/seed/${id}/800/600`;
@@ -177,7 +177,7 @@ function ActivityFeed() {
             <p className="mt-0.5 text-xs text-muted">
               {event.restaurant.cuisine} · {event.restaurant.city}
               {event.type === "rating" && event.notes && (
-                <span className="ml-2 italic">"{event.notes.slice(0, 60)}{event.notes.length > 60 ? "…" : ""}"</span>
+                <span className="ml-2 italic">&ldquo;{event.notes.slice(0, 60)}{event.notes.length > 60 ? "…" : ""}&rdquo;</span>
               )}
             </p>
           </div>

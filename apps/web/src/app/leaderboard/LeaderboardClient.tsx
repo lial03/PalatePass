@@ -42,7 +42,7 @@ function RankBadge({ rank }: { rank: number }) {
   );
 }
 
-function LeaderboardRow({ entry, index }: { entry: LeaderboardEntry; index: number }) {
+function LeaderboardRow({ entry }: { entry: LeaderboardEntry }) {
   return (
     <motion.div
       variants={{
@@ -237,8 +237,8 @@ export default function LeaderboardClient() {
             variants={{ visible: { transition: { staggerChildren: 0.05 } }, hidden: {} }}
             className="space-y-3"
           >
-            {entries.map((entry, index) => (
-              <LeaderboardRow key={entry.id} entry={entry} index={index} />
+            {entries.map((entry) => (
+              <LeaderboardRow key={entry.id} entry={entry} />
             ))}
           </motion.div>
         </AnimatePresence>

@@ -18,6 +18,7 @@ const { mockPrisma } = vi.hoisted(() => ({
     },
     rating: {
       aggregate: vi.fn(),
+      groupBy: vi.fn(),
       count: vi.fn(),
       findMany: vi.fn(),
       findUnique: vi.fn(),
@@ -74,6 +75,7 @@ describe("restaurants routes", () => {
     mockPrisma.restaurant.update.mockReset();
     mockPrisma.restaurant.delete.mockReset();
     mockPrisma.rating.aggregate.mockReset();
+    mockPrisma.rating.groupBy.mockReset();
     mockPrisma.rating.count.mockReset();
     mockPrisma.rating.findMany.mockReset();
     mockPrisma.rating.findUnique.mockReset();
@@ -410,5 +412,49 @@ describe("restaurants routes", () => {
       .delete("/restaurants/rest_1/ratings");
 
     expect(res.status).toBe(401);
+  });
+
+  // --- GET /restaurants/leaderboard ---
+
+  it("ranks restaurants by Bayesian score so a single 10 does not beat many 9s", async () => {
+    mockPrisma.rating.groupBy.mockResolvedValueOnce([
+      { restaurantId: "rest_lone", _avg: { score: 10 }, _count: { score: 1 } },
+      { restaurantId: "rest_1", _avg: { score: 9 }, _count: { score: 20 } },
+    ]);
+    mockPrisma.restaurant.findMany.mockResolvedValueOnce([
+      { ...sampleRestaurant, id: "rest_lone", name: "Lone Star" },
+      sampleRestaurant,
+    ]);
+
+    const res = await request(makeTestApp()).get("/restaurants/leaderboard?city=London");
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((r: { id: string }) => r.id)).toEqual(["rest_1", "rest_lone"]);
+    expect(res.body.data[0]).toMatchObject({ rank: 1, ratingCount: 20, averageScore: 9 });
+    expect(mockPrisma.rating.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { restaurant: { city: { contains: "London", mode: "insensitive" } } },
+      }),
+    );
+  });
+
+  it("respects the limit and only fetches details for ranked restaurants", async () => {
+    mockPrisma.rating.groupBy.mockResolvedValueOnce([
+      { restaurantId: "a", _avg: { score: 6 }, _count: { score: 5 } },
+      { restaurantId: "b", _avg: { score: 8 }, _count: { score: 5 } },
+      { restaurantId: "c", _avg: { score: 7 }, _count: { score: 5 } },
+    ]);
+    mockPrisma.restaurant.findMany.mockResolvedValueOnce([
+      { ...sampleRestaurant, id: "b" },
+      { ...sampleRestaurant, id: "c" },
+    ]);
+
+    const res = await request(makeTestApp()).get("/restaurants/leaderboard?limit=2");
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((r: { id: string }) => r.id)).toEqual(["b", "c"]);
+    expect(mockPrisma.restaurant.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: ["b", "c"] } } }),
+    );
   });
 });
