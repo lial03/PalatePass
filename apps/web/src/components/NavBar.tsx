@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "../context/AuthContext";
 import { motion, useScroll, useMotionValueEvent } from "framer-motion";
 import { useState } from "react";
+import { Compass, Home, LogOut, Plus, Settings, Trophy, User as UserIcon } from "lucide-react";
 
 export function NavBar() {
   const { user, logout, ready } = useAuth();
@@ -65,13 +66,76 @@ export function NavBar() {
 
   return (
     <>
-      {/* Mobile Stable Nav */}
-      <nav className="md:hidden fixed left-0 right-0 top-4 z-50 mx-auto px-4">
-        <div className="flex items-center justify-between overflow-x-auto rounded-full border border-glass-border bg-glass-bg px-5 py-3 shadow-premium backdrop-blur-md">
-          <Link href="/" className="font-serif text-xl font-bold tracking-tight text-foreground pr-4 shrink-0">
+      {/* Mobile: slim top bar + thumb-reach bottom tab bar */}
+      <nav aria-label="Primary" className="md:hidden fixed inset-x-0 top-3 z-50 px-3">
+        <div className="flex items-center justify-between rounded-full border border-glass-border bg-glass-bg px-5 py-2.5 shadow-premium backdrop-blur-xl">
+          <Link href="/" className="font-serif text-xl font-bold tracking-tight text-foreground">
             PalatePass
           </Link>
-          {navLinksNode}
+          {!ready ? (
+            <span className="h-8" />
+          ) : user ? (
+            <div className="flex items-center gap-1">
+              <Link
+                href="/settings"
+                aria-label="Settings"
+                aria-current={isActive("/settings") ? "page" : undefined}
+                className={`rounded-full p-2 transition ${isActive("/settings") ? "bg-accent/10 text-accent" : "text-muted hover:text-foreground"}`}
+              >
+                <Settings className="h-5 w-5" />
+              </Link>
+              <button onClick={handleLogout} aria-label="Log out" className="rounded-full p-2 text-muted transition hover:text-accent">
+                <LogOut className="h-5 w-5" />
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <Link href="/login" className="rounded-full px-3 py-1.5 text-muted hover:text-foreground">Log in</Link>
+              <Link href="/register" className="rounded-full bg-accent px-4 py-1.5 text-white shadow-md shadow-accent/20">Sign up</Link>
+            </div>
+          )}
+        </div>
+      </nav>
+
+      <nav
+        aria-label="Tabs"
+        className="md:hidden fixed inset-x-0 bottom-0 z-50 border-t border-glass-border bg-[rgba(250,247,242,0.92)] pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
+      >
+        <div className="mx-auto flex max-w-md items-stretch justify-around px-2">
+          {(ready && user
+            ? [
+                { href: "/feed", label: "Feed", icon: Home },
+                { href: "/restaurants", label: "Explore", icon: Compass, exact: true },
+                { href: "/restaurants/add", label: "Add", icon: Plus, primary: true },
+                { href: "/leaderboard", label: "Rankings", icon: Trophy },
+                { href: `/users/${user.id}`, label: "Profile", icon: UserIcon },
+              ]
+            : [
+                { href: "/", label: "Home", icon: Home, exact: true },
+                { href: "/restaurants", label: "Explore", icon: Compass, exact: true },
+                { href: "/leaderboard", label: "Rankings", icon: Trophy },
+                { href: "/login", label: "Log in", icon: UserIcon },
+              ]
+          ).map(({ href, label, icon: Icon, primary, exact }) => {
+            const active = exact ? pathname === href : isActive(href);
+            return primary ? (
+              <Link key={href} href={href} aria-label={label} className="flex flex-1 items-center justify-center py-2">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent text-white shadow-lg shadow-accent/30 transition active:scale-95">
+                  <Icon className="h-5 w-5" />
+                </span>
+              </Link>
+            ) : (
+              <Link
+                key={href}
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-[0.65rem] font-bold transition ${active ? "text-accent" : "text-muted/70"}`}
+              >
+                <Icon className={`h-5 w-5 ${active ? "stroke-[2.5]" : ""}`} />
+                {label}
+              </Link>
+            );
+          })}
         </div>
       </nav>
 

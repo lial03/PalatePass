@@ -23,6 +23,7 @@ export default function ListDetailComponent() {
   const [error, setError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"grid" | "map">("grid");
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -44,6 +45,7 @@ export default function ListDetailComponent() {
   const handleRemove = async (restaurantId: string) => {
     if (!list) return;
     setRemovingId(restaurantId);
+    setActionError(null);
     try {
         await api.lists.removeItem(list.id, restaurantId);
         setList({
@@ -52,7 +54,7 @@ export default function ListDetailComponent() {
         });
         void load();
     } catch {
-        alert("Failed to remove item");
+        setActionError("Couldn't remove that spot. Please try again.");
     } finally {
         setRemovingId(null);
     }
@@ -91,7 +93,7 @@ export default function ListDetailComponent() {
     }));
 
   return (
-    <main className="min-h-screen bg-background pb-20 pt-32">
+    <main className="min-h-screen bg-background pb-20 pt-10">
       <div className="mx-auto max-w-7xl px-6 sm:px-10">
         <button 
           onClick={() => router.back()}
@@ -99,6 +101,12 @@ export default function ListDetailComponent() {
         >
           <ChevronLeft className="h-4 w-4" /> Back
         </button>
+
+        {actionError && (
+          <p role="alert" className="mb-6 rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+            {actionError}
+          </p>
+        )}
 
         <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
             <div className="flex-1">
@@ -156,7 +164,7 @@ export default function ListDetailComponent() {
                         <Share2 className="h-6 w-6 text-accent" /> Share this collection
                     </h2>
                     <p className="text-muted leading-relaxed">
-                        Let others experience your curated culinary lens. Share this entire collection with a single link or QR code.
+                        Share this whole list with a link or a QR code.
                     </p>
                 </div>
                 <div className="flex-1 lg:max-w-lg">

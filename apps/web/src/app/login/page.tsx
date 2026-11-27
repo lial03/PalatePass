@@ -65,8 +65,8 @@ export default function LoginPage() {
               Your table is waiting.
             </h2>
             <p className="mt-4 max-w-md text-lg text-white/80">
-              Log in to discover exclusive curations and high-signal
-              recommendations from circles you trust.
+              Pick up where you left off: your feed, your lists and the
+              people whose taste you trust.
             </p>
           </div>
         </div>
@@ -90,7 +90,7 @@ export default function LoginPage() {
 
           <h1 className="font-serif text-4xl text-foreground">Welcome back</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted">
-            Enter your details to access your curated feed and network.
+            Log in to see your feed, lists and picks.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-6">
@@ -156,10 +156,10 @@ export default function LoginPage() {
               {loading ? (
                 <>
                   <Loader2 className="h-5 w-5 animate-spin" />
-                  Authenticating
+                  Logging in
                 </>
               ) : (
-                "Sign In"
+                "Log in"
               )}
             </button>
           </form>

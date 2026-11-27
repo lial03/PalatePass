@@ -78,7 +78,7 @@ function CuisineAutocomplete({
   }, []);
 
   return (
-    <div ref={containerRef} className="relative group flex-1 min-w-40 max-w-56">
+    <div ref={containerRef} className="relative group w-full sm:w-auto sm:flex-1 sm:min-w-40 sm:max-w-56">
       <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted group-focus-within:text-accent transition-colors" />
       <input
         id="search-cuisine"
@@ -153,7 +153,7 @@ function CityAutocomplete({
   }, [value]);
 
   return (
-    <div className="relative group flex-1 min-w-40 max-w-56">
+    <div className="relative group w-full sm:w-auto sm:flex-1 sm:min-w-40 sm:max-w-56">
       <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted group-focus-within:text-accent transition-colors" />
       <input
         ref={inputRef}
@@ -246,13 +246,17 @@ const ExplorerCard = memo(function ExplorerCard({ restaurant, index, isHovered, 
   );
 });
 
-export default function RestaurantExplorer() {
+export default function RestaurantExplorer({
+  initialQuery = "",
+  initialCuisine = "",
+  initialCity = "",
+}: { initialQuery?: string; initialCuisine?: string; initialCity?: string } = {}) {
   const [hoveredRestaurantId, setHoveredRestaurantId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"spots" | "people">("spots");
   const [view, setView] = useState<"grid" | "map">("grid");
-  const [search, setSearch] = useState("");
-  const [cuisine, setCuisine] = useState("");
-  const [city, setCity] = useState("");
+  const [search, setSearch] = useState(initialQuery);
+  const [cuisine, setCuisine] = useState(initialCuisine);
+  const [city, setCity] = useState(initialCity);
 
   // Don't hit the API on every keystroke.
   const debouncedSearch = useDebounced(search.trim(), 300);
@@ -303,15 +307,15 @@ export default function RestaurantExplorer() {
       apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || ""}
       libraries={["places"]}
     >
-      <main className="min-h-screen bg-background pb-20 pt-32">
+      <main className="min-h-screen bg-background pb-20 pt-10">
         <div className="mx-auto max-w-7xl px-6 sm:px-10">
           <header className="mb-14 flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
             <div className="max-w-2xl">
               <span className="rounded-full bg-accent/10 px-4 py-1.5 text-xs font-black uppercase tracking-widest text-accent">
-                Discovery Hub
+                Explore
               </span>
               <h1 className="mt-6 font-serif text-5xl font-bold tracking-tight text-foreground md:text-7xl leading-[1.1]">
-                Find Your <span className="text-accent italic">Pass</span>
+                Find your next <span className="text-accent italic">table</span>
               </h1>
               <p className="mt-4 text-lg text-muted font-medium">
                 Explore great places to eat and the people who recommend them.
@@ -359,8 +363,8 @@ export default function RestaurantExplorer() {
                 transition={{ duration: 0.25 }}
               >
                 <div className="mb-10 flex flex-wrap items-center gap-4">
-                  <div className="flex flex-1 flex-wrap items-center gap-3">
-                    <div className="relative group flex-[2] min-w-52">
+                  <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-1 sm:flex-row sm:flex-wrap sm:items-center">
+                    <div className="relative group w-full sm:w-auto sm:flex-[2] sm:min-w-52">
                       <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted group-focus-within:text-accent transition-colors" />
                       <input
                         type="search"
@@ -457,7 +461,7 @@ export default function RestaurantExplorer() {
                       <motion.div
                         initial={{ opacity: 0, scale: 0.97 }}
                         animate={{ opacity: 1, scale: 1 }}
-                        className="relative overflow-hidden rounded-section border border-border bg-gradient-to-b from-surface to-background px-6 py-24 text-center shadow-premium"
+                        className="relative overflow-hidden rounded-section border border-border bg-linear-to-b from-surface to-background px-6 py-24 text-center shadow-premium"
                       >
                         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent/30 to-transparent" />
                         <div className="relative z-10 flex flex-col items-center">

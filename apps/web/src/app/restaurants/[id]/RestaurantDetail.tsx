@@ -447,6 +447,7 @@ export default function RestaurantDetail() {
   const [shareOpen, setShareOpen] = useState(false);
   const [shareMode, setShareMode] = useState<"spot" | "table">("spot");
   const [sharedReview, setSharedReview] = useState<RatingSummary | null>(null);
+  const [confirmRetract, setConfirmRetract] = useState(false);
   const [showListSelector, setShowListSelector] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
@@ -545,7 +546,7 @@ export default function RestaurantDetail() {
 
   if (isLoading) {
     return (
-      <main className="mx-auto min-h-screen max-w-7xl px-6 pb-20 pt-32 sm:px-10" aria-busy="true">
+      <main className="mx-auto min-h-screen max-w-7xl px-6 pb-20 pt-10 sm:px-10" aria-busy="true">
         <div className="mb-8 h-4 w-32 animate-pulse rounded-full bg-surface-strong" />
         <div className="flex flex-col gap-12 lg:flex-row">
           <div className="flex-1 space-y-6">
@@ -557,7 +558,7 @@ export default function RestaurantDetail() {
               <div className="h-14 w-14 animate-pulse rounded-full bg-surface-strong" />
             </div>
           </div>
-          <div className="aspect-4/5 w-full animate-pulse rounded-section bg-surface-strong lg:max-w-xl" />
+          <div className="aspect-4/5 w-full animate-pulse rounded-section bg-surface-strong sm:aspect-4/3 lg:max-w-xl" />
         </div>
       </main>
     );
@@ -583,7 +584,7 @@ export default function RestaurantDetail() {
   return (
     <>
       <Script src="https://upload-widget.cloudinary.com/global/all.js" strategy="lazyOnload" />
-      <motion.main initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="min-h-screen pb-20 pt-32">
+      <motion.main initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="min-h-screen pb-20 pt-10">
         <div className="mx-auto max-w-7xl px-6 sm:px-10">
           <button
             onClick={() => router.back()}
@@ -752,7 +753,7 @@ export default function RestaurantDetail() {
             </div>
 
             <div className="relative flex-1 lg:max-w-xl">
-              <div className="relative aspect-4/5 w-full overflow-hidden rounded-section border border-border shadow-premium">
+              <div className="relative aspect-4/5 w-full overflow-hidden rounded-section border border-border shadow-premium sm:aspect-4/3">
                 <Image
                   src={heroImage}
                   alt={restaurant.name}
@@ -772,9 +773,9 @@ export default function RestaurantDetail() {
           <section className="mt-24" aria-labelledby="ratings-heading">
             <div className="mb-12 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.2em] text-accent">The community lens</p>
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-accent">From the community</p>
                 <h2 id="ratings-heading" className="mt-2 font-serif text-4xl font-bold md:text-5xl">
-                  What trust looks like
+                  What people thought
                 </h2>
               </div>
               {ratings.length > 0 && (
@@ -875,13 +876,32 @@ export default function RestaurantDetail() {
                               >
                                 <Edit3 className="h-3.5 w-3.5" />
                               </button>
-                              <button
-                                onClick={() => confirm("Remove your rating for this restaurant?") && retractRating.mutate()}
-                                aria-label="Delete your rating"
-                                className="focus-gentle flex h-8 w-8 items-center justify-center rounded-full bg-surface-strong text-muted transition hover:bg-red-50 hover:text-red-500"
-                              >
-                                {retractRating.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                              </button>
+                              {confirmRetract ? (
+                                <span className="flex items-center gap-1 rounded-full bg-red-50 py-1 pl-3 pr-1 text-xs font-bold text-red-600">
+                                  Delete?
+                                  <button
+                                    onClick={() => retractRating.mutate(undefined, { onSettled: () => setConfirmRetract(false) })}
+                                    disabled={retractRating.isPending}
+                                    className="focus-gentle rounded-full bg-red-600 px-2.5 py-1 text-white transition hover:bg-red-700"
+                                  >
+                                    {retractRating.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : "Yes"}
+                                  </button>
+                                  <button
+                                    onClick={() => setConfirmRetract(false)}
+                                    className="focus-gentle rounded-full px-2 py-1 text-red-600/70 transition hover:text-red-700"
+                                  >
+                                    No
+                                  </button>
+                                </span>
+                              ) : (
+                                <button
+                                  onClick={() => setConfirmRetract(true)}
+                                  aria-label="Delete your rating"
+                                  className="focus-gentle flex h-8 w-8 items-center justify-center rounded-full bg-surface-strong text-muted transition hover:bg-red-50 hover:text-red-500"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
                             </>
                           )}
                           <button

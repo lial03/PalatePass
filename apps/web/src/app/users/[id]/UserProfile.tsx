@@ -239,14 +239,18 @@ export default function UserProfileComponent() {
         ready && currentUser && !isSelf
           ? api.users.tasteMatch(id).catch(() => ({ score: 0 }))
           : Promise.resolve({ score: null }),
-        isSelf ? api.lists.mine() : api.lists.userLists(id),
+        // Lists are secondary: a failure there shouldn't take down the whole profile.
+        (isSelf ? api.lists.mine() : api.lists.userLists(id)).catch(() => ({ data: [] })),
       ]);
       setProfile(pData);
       setIsFollowing(pData.isFollowing ?? false);
       setLists(listRes.data || []);
       setTasteMatch(matchData?.score ?? null);
-    } catch {
-      setError("Profile not found");
+      // Open on whichever tab actually has something to show.
+      if (!(listRes.data?.length) && (pData.ratings?.length ?? 0) > 0) setActiveTab("ratings");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "";
+      setError(/not found/i.test(message) ? "This profile doesn't exist." : "Couldn't load this profile.");
     } finally {
       setLoading(false);
     }
@@ -328,37 +332,53 @@ export default function UserProfileComponent() {
   if (error || !profile) {
     return (
       <main className="min-h-screen bg-background flex flex-col items-center justify-center p-6 text-center">
-        <p className="font-serif text-3xl text-foreground/80 mb-4">
-          {error ?? "User not found"}
+        <p className="font-serif text-4xl text-foreground mb-3">
+          {error ?? "This profile doesn't exist."}
         </p>
-        <button
-          onClick={() => router.back()}
-          className="rounded-full bg-accent px-6 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-accent-strong"
-        >
-          ← Go Back
-        </button>
+        <p className="mb-8 text-muted">
+          {error?.startsWith("Couldn't") ? "Check your connection and try again." : "The link may be wrong, or the account was removed."}
+        </p>
+        <div className="flex gap-3">
+          {error?.startsWith("Couldn't") && (
+            <button
+              onClick={() => void loadData()}
+              className="rounded-full bg-accent px-6 py-3 text-sm font-bold text-white shadow-lg shadow-accent/20 transition hover:bg-accent-strong"
+            >
+              Try again
+            </button>
+          )}
+          <button
+            onClick={() => router.back()}
+            className="rounded-full border border-border bg-surface px-6 py-3 text-sm font-bold text-foreground transition hover:bg-surface-strong"
+          >
+            Go back
+          </button>
+        </div>
       </main>
     );
   }
 
   return (
     <main className="min-h-screen bg-background overflow-x-hidden">
-      <div className="relative h-[25vh] sm:h-[40vh] w-full overflow-hidden">
+      <div className="relative mx-3 h-[22vh] overflow-hidden rounded-section sm:mx-6 sm:h-[34vh] xl:mx-auto xl:max-w-7xl">
         <Image
           src="https://images.unsplash.com/photo-1559339352-11d035aa65de?q=80&w=2000&auto=format&fit=crop"
           alt="Cover"
           fill
           priority
-          className="object-cover opacity-60"
+          sizes="100vw"
+          className="object-cover"
         />
-        <div className="absolute inset-0 bg-linear-to-t from-background via-background/80 to-transparent" />
+        <div className="absolute inset-0 bg-linear-to-t from-background via-background/40 to-black/10" />
 
-        <button
-          onClick={() => router.back()}
-          className="absolute left-6 top-32 z-10 inline-flex items-center gap-2 rounded-full border border-border bg-white/10 px-4 py-2 text-xs font-bold text-foreground tracking-widest uppercase backdrop-blur hover:bg-white/20 transition focus-gentle"
-        >
-          <ChevronLeft className="h-4 w-4" /> Go Back
-        </button>
+        <div className="absolute inset-x-0 top-6 z-10 mx-auto max-w-4xl px-6">
+          <button
+            onClick={() => router.back()}
+            className="inline-flex items-center gap-2 rounded-full border border-white/40 bg-white/70 px-4 py-2 text-xs font-bold uppercase tracking-widest text-foreground shadow-sm backdrop-blur transition hover:bg-white focus-gentle"
+          >
+            <ChevronLeft className="h-4 w-4" /> Back
+          </button>
+        </div>
       </div>
 
       <motion.div
@@ -677,7 +697,7 @@ export default function UserProfileComponent() {
                     <Star className="mx-auto h-16 w-16 text-muted/10 mb-6" />
                     <p className="font-serif text-2xl text-muted/40 italic">
                       {isSelf
-                        ? "Your epicurean lens is clear. Submit your first rating."
+                        ? "No ratings yet. Rate your first spot to get started."
                         : "No culinary evidence shared yet."}
                     </p>
                   </div>
@@ -887,7 +907,7 @@ export default function UserProfileComponent() {
                     <ListIcon className="mx-auto h-16 w-16 text-muted/10 mb-6" />
                     <p className="font-serif text-2xl text-muted/40 italic">
                       {isSelf
-                        ? "Your curatorial lens is waiting. Start your first collection."
+                        ? "No lists yet. Start one to group places you love."
                         : "No public collections shared yet."}
                     </p>
                   </div>

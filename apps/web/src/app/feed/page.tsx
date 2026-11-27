@@ -447,8 +447,8 @@ function PicksTab() {
         <>
           <p className="mb-4 text-xs font-medium text-muted">
             {isFallback
-              ? `${recs.length} top-rated community picks`
-              : `${recs.length} picks from ${meta?.followingCount} ${meta?.followingCount === 1 ? "person" : "people"} you follow`}
+              ? `${recs.length} top-rated community ${recs.length === 1 ? "pick" : "picks"}`
+              : `${recs.length} ${recs.length === 1 ? "pick" : "picks"} from ${meta?.followingCount} ${meta?.followingCount === 1 ? "person" : "people"} you follow`}
           </p>
           <motion.div
             initial="hidden"

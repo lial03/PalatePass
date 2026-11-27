@@ -1,7 +1,7 @@
 import LeaderboardClient from "./LeaderboardClient";
 
 export const metadata = {
-  title: "City Leaderboard — PalatePass",
+  title: "City Rankings | PalatePass",
   description: "Top-rated restaurants ranked by the PalatePass community.",
 };
 

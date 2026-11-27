@@ -94,7 +94,7 @@ export default function SettingsPage() {
   return (
     <>
       <Script src="https://upload-widget.cloudinary.com/global/all.js" strategy="lazyOnload" />
-      <main className="min-h-screen bg-background pt-24 pb-20">
+      <main className="min-h-screen pt-10 pb-20">
         <div className="mx-auto max-w-2xl px-6">
           <button 
             onClick={() => router.back()} 
@@ -105,7 +105,7 @@ export default function SettingsPage() {
 
           <header className="mb-10">
             <h1 className="font-serif text-5xl text-foreground">Settings</h1>
-            <p className="mt-3 text-lg text-muted">Customize your public profile and account preferences.</p>
+            <p className="mt-3 text-lg text-muted">Edit what people see on your profile.</p>
           </header>
 
           <motion.div 
@@ -132,7 +132,7 @@ export default function SettingsPage() {
                 </div>
                 <div className="text-center sm:text-left">
                     <h3 className="text-lg font-bold">Profile Picture</h3>
-                    <p className="mt-1 text-sm text-muted">Tap the image to upload a new portrait. Recommended size: 400x400px.</p>
+                    <p className="mt-1 text-sm text-muted">Click the photo to upload a new one. A square image works best.</p>
                     <button 
                         type="button" 
                         onClick={handleUpload}
@@ -172,7 +172,7 @@ export default function SettingsPage() {
                       className="w-full bg-transparent px-3 py-4 text-sm outline-none"
                     />
                   </div>
-                  <p className="ml-2 text-[10px] text-muted uppercase tracking-tighter">Contact support to change email</p>
+                  <p className="ml-2 text-[10px] text-muted uppercase tracking-tighter">Your email can&apos;t be changed yet</p>
                 </div>
 
                 {/* Bio */}
@@ -183,7 +183,7 @@ export default function SettingsPage() {
                     <textarea
                       value={bio}
                       onChange={(e) => setBio(e.target.value)}
-                      placeholder="Tell us about your culinary lens..."
+                      placeholder="What do you love to eat? Where should people trust you?"
                       className="min-h-[120px] w-full bg-transparent text-sm outline-none placeholder-muted/50"
                     />
                   </div>
@@ -198,7 +198,7 @@ export default function SettingsPage() {
 
               {success && (
                 <div className="flex items-center gap-2 rounded-2xl border border-green-100 bg-green-50 p-4 text-sm font-bold text-green-700 shadow-sm">
-                  <CheckCircle2 className="h-5 w-5" /> Changes saved successfully!
+                  <CheckCircle2 className="h-5 w-5" /> Changes saved
                 </div>
               )}
 
@@ -207,7 +207,7 @@ export default function SettingsPage() {
                 disabled={loading}
                 className="flex w-full items-center justify-center gap-2 rounded-full bg-accent py-4 text-base font-bold tracking-wide text-white shadow-xl shadow-accent/20 transition hover:bg-accent-strong disabled:bg-accent/50"
               >
-                {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : "Save Profile Changes"}
+                {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : "Save changes"}
               </button>
             </form>
           </motion.div>

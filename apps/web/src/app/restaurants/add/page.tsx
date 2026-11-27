@@ -83,7 +83,7 @@ function SearchableNameInput({
         required
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Restaurant Name (Search or Type)"
+        placeholder="Restaurant name"
         className="w-full rounded-ui border border-border bg-background pl-12 pr-4 py-4 text-foreground outline-none transition-all focus:border-accent focus:bg-white focus:ring-4 focus:ring-accent/5 placeholder:text-muted/50 focus-gentle"
       />
     </div>
@@ -225,18 +225,18 @@ export default function AddRestaurant() {
       <motion.main
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="min-h-screen bg-background pb-20 pt-24"
+        className="min-h-screen bg-background pb-20 pt-10"
       >
         <div className="mx-auto max-w-4xl px-6">
           <div className="mb-12 text-center">
             <span className="rounded-full bg-accent/10 px-4 py-1.5 text-xs font-black uppercase tracking-[0.2em] text-accent">
-              Contribution Portal
+              Add a spot
             </span>
             <h1 className="mt-6 font-serif text-5xl font-bold tracking-tight text-foreground md:text-6xl">
-              Expand the Map
+              Put a place on the map
             </h1>
             <p className="mt-4 text-lg text-muted">
-              Add a new culinary destination to the PalatePass treasury.
+              Add a restaurant so others can find it, and rate it while you&apos;re at it.
             </p>
           </div>
 
@@ -244,7 +244,7 @@ export default function AddRestaurant() {
             {/* Base Spot Info */}
             <div className="rounded-section border border-border bg-surface p-8 shadow-sm md:p-12">
               <h2 className="mb-10 font-serif text-3xl font-bold border-b border-border pb-6">
-                Spot Details
+                The basics
               </h2>
 
               <div className="space-y-8">
@@ -273,12 +273,12 @@ export default function AddRestaurant() {
                   <Navigation className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted group-focus-within:text-accent transition-colors" />
                   <input
                     id="input-address"
-                    aria-label="Physical Address"
+                    aria-label="Street address"
                     type="text"
                     required
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    placeholder="Physical Address"
+                    placeholder="Street address"
                     className="w-full rounded-ui border border-border bg-background pl-12 pr-4 py-4 text-foreground outline-none transition-all focus:border-accent focus:bg-white focus:ring-4 focus:ring-accent/5 placeholder:text-muted/50 focus-gentle"
                   />
                 </div>
@@ -322,24 +322,23 @@ export default function AddRestaurant() {
             {/* Immersive Lens Integration */}
             <div className="rounded-section border border-border bg-surface-strong p-8 shadow-premium md:p-14">
               <span className="text-xs font-black uppercase tracking-[0.3em] text-accent">
-                Premium Contribution
+                Optional
               </span>
               <h2 className="my-6 font-serif text-5xl font-bold tracking-tight text-foreground">
-                Lend Your Lens
+                Your first rating
               </h2>
               <p className="mb-14 text-lg text-muted leading-relaxed font-medium">
-                Capture the inaugural experience for this spot. Your score,
-                spend, and visual evidence define the baseline for our
-                community.
+                Been already? Add your score, a few tags and photos. You can
+                skip this and rate it later.
               </p>
 
               <div className="grid gap-14 lg:grid-cols-2">
                 <div className="space-y-12">
                   <div className="space-y-5">
                     <label className="flex items-center gap-2.5 text-xs font-black uppercase tracking-[0.2em] text-muted">
-                      <Star className="h-4 w-4" /> Baseline Score (1-10)
+                      <Star className="h-4 w-4" /> Your score (1–10)
                     </label>
-                    <div className="flex flex-wrap gap-2.5">
+                    <div className="grid max-w-xs grid-cols-5 gap-2.5">
                       {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
                         <button
                           key={num}
@@ -410,7 +409,7 @@ export default function AddRestaurant() {
                 <div className="space-y-12">
                   <div className="space-y-5">
                     <label className="flex items-center gap-2.5 text-xs font-black uppercase tracking-[0.2em] text-muted">
-                      <MessageSquare className="h-4 w-4" /> Culinary Notes
+                      <MessageSquare className="h-4 w-4" /> Notes
                     </label>
                     <textarea
                       value={notes}
@@ -422,7 +421,7 @@ export default function AddRestaurant() {
 
                   <div className="space-y-5">
                     <label className="flex items-center gap-2.5 text-xs font-black uppercase tracking-[0.2em] text-muted">
-                      <Camera className="h-4 w-4" /> Visual Evidence
+                      <Camera className="h-4 w-4" /> Photos
                     </label>
                     <div className="flex flex-wrap gap-4">
                       {photoUrls.map((url, i) => (

@@ -2,10 +2,25 @@ import type { Metadata } from "next";
 import RestaurantsPage from "./RestaurantExplorer";
 
 export const metadata: Metadata = {
-  title: "Discover Restaurants | PalatePass",
-  description: "Explore the best dining spots curated by people you trust. Search by cuisine, city, or view our interactive map.",
+  title: "Explore Restaurants | PalatePass",
+  description:
+    "Explore restaurants rated by people you trust. Search by name, cuisine or city, or browse the map.",
 };
 
-export default function Page() {
-  return <RestaurantsPage />;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+const first = (value: string | string[] | undefined) =>
+  (Array.isArray(value) ? value[0] : value)?.slice(0, 100) ?? "";
+
+export default async function Page({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams;
+  return (
+    <RestaurantsPage
+      // Re-mount when arriving from a different home-page search.
+      key={`${first(params.q)}|${first(params.cuisine)}|${first(params.city)}`}
+      initialQuery={first(params.q)}
+      initialCuisine={first(params.cuisine)}
+      initialCity={first(params.city)}
+    />
+  );
 }

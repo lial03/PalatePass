@@ -135,7 +135,7 @@ export function UserSearch() {
             Discover Your Circle
           </h3>
           <p className="mt-3 text-muted text-lg font-medium max-w-md mx-auto">
-            Explore world-class culinary curators and expand your palate lens.
+            Find people whose taste you trust and follow what they eat.
           </p>
         </motion.div>
       )}

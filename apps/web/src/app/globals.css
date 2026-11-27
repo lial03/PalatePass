@@ -40,6 +40,8 @@
   --shadow-premium: var(--shadow-premium);
 }
 
+/* Base element styles live in the base layer so Tailwind utilities (e.g. text-* on links) always win. */
+@layer base {
 * {
   box-sizing: border-box;
 }
@@ -69,8 +71,10 @@ a {
 ::selection {
   background: rgba(192, 57, 43, 0.15);
 }
+}
 
-/* Accessible Utility Classes */
+/* Component classes are layered so Tailwind utilities (transition, outline, …) still override them. */
+@layer components {
 .sr-only {
   position: absolute;
   width: 1px;
@@ -90,6 +94,7 @@ a {
 
 .focus-gentle:focus-visible {
   box-shadow: 0 0 0 4px rgba(192, 57, 43, 0.15);
+}
 }
 
 /* Thin, on-brand scrollbars for horizontal photo strips, modals and menus */

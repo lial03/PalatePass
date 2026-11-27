@@ -50,8 +50,8 @@ export default function RegisterPage() {
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/60" />
         <div className="absolute inset-0 p-12 flex flex-col justify-end">
            <div>
-             <h2 className="font-serif text-5xl text-white">Join the Network.</h2>
-             <p className="mt-4 max-w-md text-lg text-white/80">Connect with local gourmands, track your favorite spots, and unlock city secrets.</p>
+             <h2 className="font-serif text-5xl text-white">Your taste, on the map.</h2>
+             <p className="mt-4 max-w-md text-lg text-white/80">Rate the places you love, follow people whose taste you trust, and get picks that explain themselves.</p>
            </div>
         </div>
       </motion.div>
@@ -68,9 +68,9 @@ export default function RegisterPage() {
         </Link>
         <div className="w-full max-w-md mt-10">
           
-          <h1 className="font-serif text-4xl text-foreground">Create Account</h1>
+          <h1 className="font-serif text-4xl text-foreground">Create your account</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted">
-            Establish your identity to begin discovering.
+            Free, and takes under a minute.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-5">
@@ -140,10 +140,10 @@ export default function RegisterPage() {
               {loading ? (
                 <>
                   <Loader2 className="h-5 w-5 animate-spin" />
-                  Creating Account
+                  Creating account
                 </>
               ) : (
-                <>Join Free <ArrowRight className="h-4 w-4" /></>
+                <>Create account <ArrowRight className="h-4 w-4" /></>
               )}
             </button>
           </form>
@@ -154,7 +154,7 @@ export default function RegisterPage() {
               href={switchHref}
               className="text-accent underline transition hover:text-accent-strong"
             >
-              Sign In
+              Log in
             </Link>
           </p>
         </div>
