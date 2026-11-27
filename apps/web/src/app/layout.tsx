@@ -58,10 +58,18 @@ export default function RootLayout({
         className={`${sora.variable} ${newsreader.variable} antialiased pt-24 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0`}
         suppressHydrationWarning
       >
+        <a
+          href="#main-content"
+          className="sr-only z-[300] rounded-full bg-foreground px-5 py-3 text-sm font-bold text-background focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+        >
+          Skip to content
+        </a>
         <Providers>
           <SpotlightProvider />
           <NavBar />
-          {children}
+          <div id="main-content" tabIndex={-1} className="outline-none">
+            {children}
+          </div>
           <Footer />
         </Providers>
         <Analytics />

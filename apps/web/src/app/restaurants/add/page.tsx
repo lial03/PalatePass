@@ -76,7 +76,7 @@ function SearchableNameInput({
   return (
     <div className="relative group">
       <Building className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted group-focus-within:text-accent transition-colors" />
-      <input
+      <input aria-label="Restaurant name"
         id="input-name"
         ref={inputRef}
         type="text"
@@ -84,7 +84,7 @@ function SearchableNameInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Restaurant name"
-        className="w-full rounded-ui border border-border bg-background pl-12 pr-4 py-4 text-foreground outline-none transition-all focus:border-accent focus:bg-white focus:ring-4 focus:ring-accent/5 placeholder:text-muted/50 focus-gentle"
+        className="w-full rounded-ui border border-border bg-background pl-12 pr-4 py-4 text-foreground outline-none transition-all focus:border-accent focus:bg-white focus:ring-4 focus:ring-accent/5 placeholder:text-muted/70 focus-gentle"
       />
     </div>
   );
@@ -173,12 +173,34 @@ export default function AddRestaurant() {
     widget.open();
   };
 
+  /** Look up coordinates for a typed address, so the spot still shows on maps and in "Near me". */
+  const geocodeAddress = async (query: string): Promise<{ lat: number; lng: number } | null> => {
+    try {
+      const maps = typeof window !== "undefined" ? window.google?.maps : undefined;
+      if (!maps?.importLibrary) return null;
+      const { Geocoder } = (await maps.importLibrary("geocoding")) as google.maps.GeocodingLibrary;
+      const { results } = await new Geocoder().geocode({ address: query });
+      const loc = results[0]?.geometry.location;
+      return loc ? { lat: loc.lat(), lng: loc.lng() } : null;
+    } catch {
+      return null;
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setSubmitError(null);
 
+    let createdId: string | null = null;
     try {
+      const countryName = COUNTRIES.find((c) => c.code === countryCode)?.name || "";
+      const coords =
+        lat != null && lng != null
+          ? { lat, lng }
+          : await geocodeAddress([name, address, city, countryName].filter(Boolean).join(", "));
+
       // 1. Create the base restaurant spot
       const res = await api.restaurants.create({
         name,
@@ -186,14 +208,15 @@ export default function AddRestaurant() {
         address,
         city,
         countryCode,
-        countryName: COUNTRIES.find((c) => c.code === countryCode)?.name || "",
+        countryName,
         googlePlaceId,
         // Only send real coordinates — never (0, 0) — so unmapped spots stay off the map.
-        lat: lat ?? undefined,
-        lng: lng ?? undefined,
+        lat: coords?.lat,
+        lng: coords?.lng,
       });
+      createdId = res.restaurant.id;
 
-      // 2. Automatically submit the "Lend Your Lens" if a score is provided
+      // 2. Optional first rating
       if (score !== null) {
         await api.restaurants.rate(res.restaurant.id, {
           score,
@@ -210,7 +233,12 @@ export default function AddRestaurant() {
 
       router.push(`/restaurants/${res.restaurant.id}`);
     } catch (err) {
-      console.error("Failed to add spot:", err);
+      if (createdId) {
+        // The spot exists; only the rating failed. Don't let a retry create a duplicate:
+        // open the spot with the rating form ready instead.
+        router.push(`/restaurants/${createdId}?rate=1`);
+        return;
+      }
       setSubmitError(err instanceof Error ? err.message : "Couldn't add this spot. Please try again.");
     } finally {
       setLoading(false);
@@ -264,7 +292,7 @@ export default function AddRestaurant() {
                       value={cuisine}
                       onChange={(e) => setCuisine(e.target.value)}
                       placeholder="Cuisine Type (e.g. Italian)"
-                      className="w-full rounded-ui border border-border bg-background pl-12 pr-4 py-4 text-foreground outline-none transition-all focus:border-accent focus:bg-white focus:ring-4 focus:ring-accent/5 placeholder:text-muted/50 focus-gentle"
+                      className="w-full rounded-ui border border-border bg-background pl-12 pr-4 py-4 text-foreground outline-none transition-all focus:border-accent focus:bg-white focus:ring-4 focus:ring-accent/5 placeholder:text-muted/70 focus-gentle"
                     />
                   </div>
                 </div>
@@ -279,7 +307,7 @@ export default function AddRestaurant() {
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     placeholder="Street address"
-                    className="w-full rounded-ui border border-border bg-background pl-12 pr-4 py-4 text-foreground outline-none transition-all focus:border-accent focus:bg-white focus:ring-4 focus:ring-accent/5 placeholder:text-muted/50 focus-gentle"
+                    className="w-full rounded-ui border border-border bg-background pl-12 pr-4 py-4 text-foreground outline-none transition-all focus:border-accent focus:bg-white focus:ring-4 focus:ring-accent/5 placeholder:text-muted/70 focus-gentle"
                   />
                 </div>
 
@@ -294,7 +322,7 @@ export default function AddRestaurant() {
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
                       placeholder="City"
-                      className="w-full rounded-ui border border-border bg-background pl-12 pr-4 py-4 text-foreground outline-none transition-all focus:border-accent focus:bg-white focus:ring-4 focus:ring-accent/5 placeholder:text-muted/50 focus-gentle"
+                      className="w-full rounded-ui border border-border bg-background pl-12 pr-4 py-4 text-foreground outline-none transition-all focus:border-accent focus:bg-white focus:ring-4 focus:ring-accent/5 placeholder:text-muted/70 focus-gentle"
                     />
                   </div>
                   <div className="relative group">
@@ -383,15 +411,15 @@ export default function AddRestaurant() {
                     <div className="flex gap-4">
                       <div className="flex-1 relative group">
                         <DollarSign className="absolute left-6 top-1/2 -translate-y-1/2 h-5 w-5 text-muted transition-colors group-focus-within:text-accent" />
-                        <input
+                        <input aria-label="Amount spent"
                           type="number"
                           value={budgetAmount}
                           onChange={(e) => setBudgetAmount(e.target.value)}
                           placeholder="Amount"
-                          className="w-full rounded-3xl border border-border bg-background pl-14 pr-6 py-5 text-lg font-bold text-foreground outline-none focus:border-accent/50 focus:ring-4 focus:ring-accent/5 transition-all placeholder:text-muted/20"
+                          className="w-full rounded-3xl border border-border bg-background pl-14 pr-6 py-5 text-lg font-bold text-foreground outline-none focus:border-accent/50 focus:ring-4 focus:ring-accent/5 transition-all placeholder:text-muted/70"
                         />
                       </div>
-                      <select
+                      <select aria-label="Currency"
                         value={budgetCurrency}
                         onChange={(e) => setBudgetCurrency(e.target.value)}
                         className="rounded-3xl border border-border bg-background px-8 py-5 text-lg font-bold text-foreground outline-none focus:border-accent/50 transition-all appearance-none cursor-pointer"
@@ -411,11 +439,11 @@ export default function AddRestaurant() {
                     <label className="flex items-center gap-2.5 text-xs font-black uppercase tracking-[0.2em] text-muted">
                       <MessageSquare className="h-4 w-4" /> Notes
                     </label>
-                    <textarea
+                    <textarea aria-label="Notes"
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
                       placeholder="Share the standout dish or atmosphere..."
-                      className="min-h-50 w-full rounded-3xl border border-border bg-background p-8 text-lg font-serif italic text-foreground outline-none focus:border-accent/50 focus:ring-4 focus:ring-accent/5 transition-all placeholder:text-muted/20 resize-none leading-relaxed"
+                      className="min-h-50 w-full rounded-3xl border border-border bg-background p-8 text-lg font-serif italic text-foreground outline-none focus:border-accent/50 focus:ring-4 focus:ring-accent/5 transition-all placeholder:text-muted/70 resize-none leading-relaxed"
                     />
                   </div>
 
@@ -431,21 +459,22 @@ export default function AddRestaurant() {
                         >
                           <Image
                             src={url}
-                            alt="Review"
+                            alt={`Photo ${i + 1}`}
                             fill
-                            unoptimized
+                            sizes="96px"
                             className="object-cover"
                           />
                           <button
                             type="button"
+                            aria-label="Remove photo"
                             onClick={() =>
                               setPhotoUrls((prev) =>
                                 prev.filter((_, idx) => idx !== i),
                               )
                             }
-                            className="absolute hidden group-hover:flex inset-0 items-center justify-center bg-black/60 text-white transition-all"
+                            className="focus-gentle absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white shadow transition hover:bg-black"
                           >
-                            <X className="h-6 w-6" />
+                            <X className="h-4 w-4" aria-hidden="true" />
                           </button>
                         </div>
                       ))}

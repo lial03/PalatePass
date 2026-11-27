@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Bookmark,
   Compass,
+  LocateFixed,
   MapPin,
   QrCode,
   Search,
@@ -19,6 +20,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
+import { TopRatedStrip } from "../components/TopRatedStrip";
 import { useAuth } from "../context/AuthContext";
 
 const QUICK_CUISINES = ["Japanese", "Italian", "Thai", "Mexican", "Indian", "French"];
@@ -50,7 +52,7 @@ function PreviewLabel({ dark = false }: { dark?: boolean }) {
   return (
     <span
       className={`absolute right-5 top-5 rounded-full px-2.5 py-1 text-[0.6rem] font-black uppercase tracking-widest ${
-        dark ? "bg-white/10 text-white/60" : "bg-foreground/5 text-muted/70"
+        dark ? "bg-white/10 text-white/60" : "bg-foreground/5 text-muted/80"
       }`}
     >
       Preview
@@ -143,7 +145,7 @@ function RecommendationMock() {
 function RatingMock() {
   return (
     <div className="rounded-2xl border border-border bg-surface p-5 shadow-premium">
-      <p className="text-[0.65rem] font-black uppercase tracking-widest text-muted/70">Your score</p>
+      <p className="text-[0.65rem] font-black uppercase tracking-widest text-muted/80">Your score</p>
       <div className="mt-3 grid grid-cols-10 gap-1">
         {Array.from({ length: 10 }, (_, i) => (
           <motion.div
@@ -153,7 +155,7 @@ function RatingMock() {
             viewport={{ once: true }}
             transition={{ delay: 0.05 * i, type: "spring", stiffness: 260, damping: 18 }}
             className={`h-9 origin-bottom rounded-md text-center text-xs font-black leading-9 ${
-              i + 1 === 8 ? "bg-accent text-white shadow-lg shadow-accent/30" : "bg-surface-strong text-muted/60"
+              i + 1 === 8 ? "bg-accent text-white shadow-lg shadow-accent/30" : "bg-surface-strong text-muted/80"
             }`}
           >
             {i + 1}
@@ -241,7 +243,7 @@ export default function Home() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search a restaurant…"
                 aria-label="Search restaurants"
-                className="w-full bg-transparent py-5 pr-36 text-lg text-white placeholder-white/50 outline-none"
+                className="w-full bg-transparent py-5 pr-36 text-lg text-white placeholder:text-white/60 outline-none"
               />
               <button
                 type="submit"
@@ -251,7 +253,13 @@ export default function Home() {
               </button>
             </form>
 
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 text-sm font-medium text-white/70">
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 text-sm font-medium text-white/80">
+              <Link
+                href="/restaurants?near=1"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/40 bg-white/15 px-4 py-1.5 font-semibold text-white transition hover:bg-white/25 focus-gentle"
+              >
+                <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" /> Near me
+              </Link>
               {QUICK_CUISINES.map((c) => (
                 <Link
                   key={c}
@@ -280,6 +288,8 @@ export default function Home() {
           </motion.div>
         </motion.div>
       </section>
+
+      <TopRatedStrip />
 
       {/* ── How it works ─────────────────────────────────────── */}
       <motion.section
@@ -400,7 +410,7 @@ export default function Home() {
           {[
             { icon: MapPin, title: "Nearby", body: "The best-rated spots within walking distance, ranked by quality and distance." },
             { icon: Trophy, title: "City rankings", body: "Leaderboards per city and cuisine, weighted so one lucky 10 can't top the list." },
-            { icon: Bookmark, title: "Lists and wishlist", body: "Save places to try and build lists worth sharing." },
+            { icon: Bookmark, title: "Lists and saved spots", body: "Save places to try later and build lists worth sharing." },
           ].map(({ icon: Icon, title, body }) => (
             <motion.div
               key={title}
@@ -441,7 +451,7 @@ export default function Home() {
           ].map(([label, them, us]) => (
             <div key={label} className="grid grid-cols-[1.4fr_1fr_1fr] items-center border-b border-border/60 px-6 py-4 text-sm last:border-0 sm:px-8">
               <span className="font-bold text-foreground">{label}</span>
-              <span className="text-center text-muted/70">{them}</span>
+              <span className="text-center text-muted/80">{them}</span>
               <span className="text-center font-bold text-foreground">{us}</span>
             </div>
           ))}

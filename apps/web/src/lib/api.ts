@@ -6,6 +6,17 @@ const API_BASE = !normalizedApiBase
   ? normalizedApiBase
   : `${normalizedApiBase}/api`;
 
+export type RestaurantSort = "new" | "top" | "popular";
+
+export type SuggestedUser = {
+  id: string;
+  displayName: string;
+  avatarUrl: string | null;
+  bio: string | null;
+  ratingCount: number;
+  followerCount: number;
+};
+
 export type ApiUser = {
   id: string;
   email: string;
@@ -70,6 +81,7 @@ export type NearbyRestaurant = {
   lat: number | null;
   lng: number | null;
   sponsored: boolean;
+  coverPhotoUrl?: string | null;
   distanceKm: number;
   averageScore: number | null;
   ratingCount: number;
@@ -229,8 +241,10 @@ export const api = {
       countryCode?: string;
       page?: number;
       limit?: number;
+      sort?: RestaurantSort;
     }) => {
       const qs = new URLSearchParams();
+      if (params?.sort && params.sort !== "new") qs.set("sort", params.sort);
       if (params?.cuisine) qs.set("cuisine", params.cuisine);
       if (params?.city) qs.set("city", params.city);
       if (params?.query) qs.set("query", params.query);
@@ -370,6 +384,7 @@ export const api = {
       }),
   },
   users: {
+    suggested: (limit = 8) => apiFetch<{ data: SuggestedUser[] }>(`/users/suggested?limit=${limit}`),
     profile: (id: string) => apiFetch<{ profile: UserProfile }>(`/users/${id}`),
     search: (q: string) =>
       apiFetch<{
@@ -428,6 +443,7 @@ export const api = {
       apiFetch<void>(`/lists/${listId}/items/${restaurantId}`, {
         method: "DELETE",
       }),
+    delete: (listId: string) => apiFetch<void>(`/lists/${listId}`, { method: "DELETE" }),
   },
 };
 

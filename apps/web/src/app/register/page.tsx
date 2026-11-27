@@ -85,7 +85,7 @@ export default function RegisterPage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Jane Doe"
-                  className="w-full bg-transparent px-3 py-3.5 text-sm outline-none placeholder-muted/60"
+                  className="w-full bg-transparent px-3 py-3.5 text-sm outline-none placeholder:text-muted/70"
                 />
               </div>
             </div>
@@ -101,7 +101,7 @@ export default function RegisterPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
-                  className="w-full bg-transparent px-3 py-3.5 text-sm outline-none placeholder-muted/60"
+                  className="w-full bg-transparent px-3 py-3.5 text-sm outline-none placeholder:text-muted/70"
                 />
               </div>
             </div>
@@ -117,7 +117,7 @@ export default function RegisterPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full bg-transparent px-3 py-3.5 text-sm outline-none placeholder-muted/60"
+                  className="w-full bg-transparent px-3 py-3.5 text-sm outline-none placeholder:text-muted/70"
                 />
               </div>
             </div>

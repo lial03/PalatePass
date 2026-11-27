@@ -205,7 +205,7 @@ describe("recommendations routes", () => {
   });
 
   it("ranks nearby restaurants by quality and drops ones outside the radius", async () => {
-    const base = { address: "x", city: "London", cuisine: "Thai", sponsored: false };
+    const base = { address: "x", city: "London", cuisine: "Thai", sponsored: false, ratings: [] };
     mockPrisma.restaurant.findMany.mockResolvedValueOnce([
       { ...base, id: "close_ok", name: "Close OK", lat: 51.501, lng: -0.12 },
       { ...base, id: "close_great", name: "Close Great", lat: 51.505, lng: -0.12 },
@@ -248,8 +248,8 @@ describe("recommendations routes", () => {
     ]);
     const base = { address: "x", city: "London", lat: null, lng: null, sponsored: false };
     mockPrisma.restaurant.findMany.mockResolvedValueOnce([
-      { ...base, id: "thai2", name: "Thai Two", cuisine: "Thai", ratings: [{ score: 8, tags: [{ name: "spicy" }] }] },
-      { ...base, id: "sichuan", name: "Sichuan", cuisine: "Chinese", ratings: [{ score: 8, tags: [{ name: "spicy" }] }] },
+      { ...base, id: "thai2", name: "Thai Two", cuisine: "Thai", ratings: [{ score: 8, photoUrls: [], tags: [{ name: "spicy" }] }] },
+      { ...base, id: "sichuan", name: "Sichuan", cuisine: "Chinese", ratings: [{ score: 8, photoUrls: [], tags: [{ name: "spicy" }] }] },
     ]);
 
     const res = await request(makeTestApp()).get("/recommendations/similar").set("Authorization", `Bearer ${token}`);

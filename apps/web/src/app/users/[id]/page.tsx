@@ -9,12 +9,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const res = await serverApiGet<{ profile: UserProfile }>(`/users/${id}`);
   if (!res) {
-    return { title: "Profile | PalatePass", description: "Discover trusted restaurant reviews and collections." };
+    return { title: "Profile | PalatePass", description: "Restaurant reviews from people you trust." };
   }
   const { profile } = res;
   const description =
     profile.bio ||
-    `${profile.displayName} has rated ${profile.stats.ratingsCount} restaurants on PalatePass. See their top spots and collections.`;
+    `${profile.displayName} has rated ${profile.stats.ratingsCount} restaurants on PalatePass. See their top spots and lists.`;
   return {
     title: `${profile.displayName} | PalatePass`,
     description,

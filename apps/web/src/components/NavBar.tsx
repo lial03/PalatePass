@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "../context/AuthContext";
-import { motion, useScroll, useMotionValueEvent } from "framer-motion";
+import { useScroll, useMotionValueEvent } from "framer-motion";
 import { useState } from "react";
 import { Compass, Home, LogOut, Plus, Settings, Trophy, User as UserIcon } from "lucide-react";
 
@@ -14,13 +14,13 @@ export function NavBar() {
 
   const { scrollY } = useScroll();
   const [scrolled, setScrolled] = useState(false);
-  const [hovered, setHovered] = useState(false);
 
   useMotionValueEvent(scrollY, "change", (latest) => {
-    setScrolled(latest > 60);
+    const next = latest > 60;
+    // Only re-render when crossing the threshold, not on every scroll frame.
+    setScrolled((prev) => (prev === next ? prev : next));
   });
 
-  const isCompact = scrolled && !hovered;
 
   function handleLogout() {
     logout();
@@ -129,7 +129,7 @@ export function NavBar() {
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-[0.65rem] font-bold transition ${active ? "text-accent" : "text-muted/70"}`}
+                className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-[0.65rem] font-bold transition ${active ? "text-accent" : "text-muted/80"}`}
               >
                 <Icon className={`h-5 w-5 ${active ? "stroke-[2.5]" : ""}`} />
                 {label}
@@ -139,40 +139,21 @@ export function NavBar() {
         </div>
       </nav>
 
-      {/* Desktop Dynamic Island Nav */}
-      <motion.nav 
-        className="hidden md:flex fixed left-0 right-0 z-50 mx-auto px-4 justify-center"
-        initial={false}
-        animate={{ top: isCompact ? "1.5rem" : "2rem" }}
-        transition={{ type: "spring", stiffness: 300, damping: 30 }}
-      >
-        <motion.div
-           onMouseEnter={() => setHovered(true)}
-           onMouseLeave={() => setHovered(false)}
-           animate={{
-             width: isCompact ? "180px" : "1024px",
-             backgroundColor: isCompact ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.4)"
-           }}
-           transition={{ type: "spring", stiffness: 350, damping: 25 }}
-           className="relative flex items-center justify-between rounded-full border border-white/40 px-6 py-3 shadow-premium backdrop-blur-xl overflow-hidden"
+      {/* Desktop: floating bar that tightens (but never hides links) on scroll */}
+      <nav aria-label="Primary" className="hidden md:flex fixed inset-x-0 top-0 z-50 justify-center px-4 pt-4 pointer-events-none">
+        <div
+          className={`pointer-events-auto flex w-full max-w-5xl items-center justify-between rounded-full border px-6 backdrop-blur-xl transition-all duration-300 ${
+            scrolled
+              ? "border-glass-border bg-[rgba(255,255,255,0.88)] py-2.5 shadow-premium"
+              : "border-white/40 bg-[rgba(255,255,255,0.55)] py-3 shadow-sm"
+          }`}
         >
-          <Link href="/" className="font-serif text-2xl font-bold tracking-tight text-foreground transition-colors z-10 shrink-0">
+          <Link href="/" className="font-serif text-2xl font-bold tracking-tight text-foreground focus-gentle rounded-md">
             PalatePass
           </Link>
-
-          <motion.div 
-            animate={{ 
-              opacity: isCompact ? 0 : 1, 
-              y: isCompact ? -10 : 0,
-              filter: isCompact ? "blur(4px)" : "blur(0px)" 
-            }}
-            transition={{ duration: 0.2 }}
-            className={`flex items-center gap-6 text-sm font-medium whitespace-nowrap ${isCompact ? "pointer-events-none" : ""}`}
-          >
-            {navLinksNode}
-          </motion.div>
-        </motion.div>
-      </motion.nav>
+          {navLinksNode}
+        </div>
+      </nav>
     </>
   );
 }

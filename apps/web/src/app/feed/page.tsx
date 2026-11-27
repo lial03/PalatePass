@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Avatar } from "../../components/Avatar";
+import { PeopleToFollow } from "../../components/PeopleToFollow";
 import { CardGridSkeleton, CompactRestaurantCard } from "../../components/RestaurantCard";
 import { useAuth } from "../../context/AuthContext";
 import { api, type Recommendation } from "../../lib/api";
@@ -15,7 +16,7 @@ import { getRestaurantImage } from "../../lib/images";
 import { authUrl } from "../../lib/navigation";
 
 const tabButton = (active: boolean) =>
-  `focus-gentle flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-black uppercase tracking-[0.15em] transition-all ${
+  `focus-gentle flex flex-1 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-full px-3 py-2 text-[0.7rem] font-black uppercase tracking-wider transition-all sm:flex-none sm:flex-row sm:gap-2 sm:px-5 sm:py-2.5 sm:text-xs sm:tracking-[0.15em] ${
     active ? "bg-foreground text-background shadow-xl" : "text-muted hover:text-foreground"
   }`;
 
@@ -60,7 +61,7 @@ function RecommendationCard({ rec, wishlistIds }: { rec: Recommendation; wishlis
           }}
           disabled={wishlistMutation.isPending}
           aria-pressed={isWishlisted}
-          aria-label={isWishlisted ? "Remove from Want to Visit" : "Add to Want to Visit"}
+          aria-label={isWishlisted ? "Remove from saved" : "Save for later"}
           className={`flex h-8 w-8 items-center justify-center rounded-full shadow-md backdrop-blur transition ${
             isWishlisted ? "bg-accent text-white" : "bg-white/95 text-muted hover:text-accent"
           }`}
@@ -315,12 +316,15 @@ function ActivityFeed() {
 
   if (followingCount === 0 || events.length === 0) {
     return (
-      <div className="rounded-section border border-dashed border-border bg-surface py-20 text-center">
-        <Activity className="mx-auto mb-4 h-10 w-10 text-muted/20" />
-        <p className="font-serif text-xl text-muted">
-          {followingCount === 0 ? "Follow people to see their activity here." : "No recent activity from the people you follow."}
-        </p>
-      </div>
+      <>
+        <PeopleToFollow />
+        <div className="rounded-section border border-dashed border-border bg-surface py-20 text-center">
+          <Activity className="mx-auto mb-4 h-10 w-10 text-muted/40" aria-hidden="true" />
+          <p className="font-serif text-xl text-muted">
+            {followingCount === 0 ? "Follow people to see their activity here." : "No recent activity from the people you follow."}
+          </p>
+        </div>
+      </>
     );
   }
 
@@ -377,7 +381,7 @@ function ActivityFeed() {
               )}
             </p>
           </div>
-          <span className="shrink-0 text-xs font-medium text-muted/70">{timeAgo(event.timestamp)}</span>
+          <span className="shrink-0 text-xs font-medium text-muted/80">{timeAgo(event.timestamp)}</span>
         </motion.div>
       ))}
     </motion.div>
@@ -403,6 +407,8 @@ function PicksTab() {
 
   return (
     <>
+      {!isLoading && (meta?.followingCount ?? 0) < 3 && <PeopleToFollow />}
+
       {error && (
         <div role="alert" className="mb-6 rounded-2xl bg-red-50 px-5 py-4 text-sm text-red-700">
           {error instanceof Error ? error.message : "Couldn't load your feed."}
@@ -421,11 +427,11 @@ function PicksTab() {
             <Star className="h-8 w-8" />
           </div>
           <h2 className="font-serif text-3xl font-bold text-foreground md:text-4xl">
-            {meta?.followingCount === 0 ? "Unlock your curated feed" : "Nothing new to recommend yet"}
+            {meta?.followingCount === 0 ? "Your feed starts with who you follow" : "Nothing new to recommend yet"}
           </h2>
           <p className="mx-auto mt-4 max-w-md text-base font-medium text-muted">
             {meta?.followingCount === 0
-              ? "Follow friends and tastemakers to see their favourite spots here. Meanwhile, rate a few places you love."
+              ? "Follow a few people above to see their favourite spots here. Rating places you love also sharpens your picks."
               : "You've already rated everything the people you follow loved. Follow a few more people to see new picks."}
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
@@ -493,25 +499,25 @@ export default function FeedPage() {
     <main className="mx-auto max-w-7xl px-6 py-10 sm:px-10">
       <header className="mb-10 max-w-2xl">
         <span className="rounded-full bg-accent/10 px-4 py-1.5 text-xs font-black uppercase tracking-widest text-accent">
-          Curated network
+          Your feed
         </span>
         <h1 className="mt-6 font-serif text-5xl font-bold leading-[1.1] tracking-tight text-foreground md:text-6xl">
           Your daily <span className="italic text-accent">feed</span>
         </h1>
         <p className="mt-4 text-lg font-medium text-muted">
-          Hi {user.displayName}, here are tables recommended by people you trust, places near you, and picks tuned to your taste.
+          Hi {user.displayName.split(" ")[0]}. Here&apos;s what the people you follow loved, what&apos;s good nearby, and picks based on your taste.
         </p>
       </header>
 
-      <div className="mb-10 flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-full border border-border bg-surface-strong p-1.5 shadow-inner" role="tablist">
+      <div className="mb-10 flex w-full items-center gap-1 rounded-[1.75rem] border border-border bg-surface-strong p-1.5 shadow-inner sm:w-fit sm:rounded-full" role="tablist" aria-label="Feed sections">
         <button role="tab" aria-selected={activeTab === "picks"} onClick={() => setActiveTab("picks")} className={tabButton(activeTab === "picks")}>
-          <Star className="h-3.5 w-3.5" /> For you
+          <Star className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" /> For you
         </button>
         <button role="tab" aria-selected={activeTab === "nearby"} onClick={() => setActiveTab("nearby")} className={tabButton(activeTab === "nearby")}>
-          <Compass className="h-3.5 w-3.5" /> Nearby
+          <Compass className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" /> Nearby
         </button>
         <button role="tab" aria-selected={activeTab === "activity"} onClick={() => setActiveTab("activity")} className={tabButton(activeTab === "activity")}>
-          <Activity className="h-3.5 w-3.5" /> Activity
+          <Activity className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" /> Activity
         </button>
       </div>
 

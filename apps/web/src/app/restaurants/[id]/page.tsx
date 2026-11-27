@@ -10,7 +10,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const res = await serverApiGet<{ restaurant: Restaurant }>(`/restaurants/${id}`);
   if (!res) {
-    return { title: "Restaurant | PalatePass", description: "Discover trusted restaurant reviews and collections." };
+    return { title: "Restaurant | PalatePass", description: "Restaurant reviews from people you trust." };
   }
   const { restaurant } = res;
   const description = `${restaurant.cuisine} in ${restaurant.city}${

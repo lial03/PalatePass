@@ -1,16 +1,21 @@
 "use client";
 
-import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { APIProvider, useMapsLibrary } from "@vis.gl/react-google-maps";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Clock,
   Flame,
   LayoutGrid,
   Loader2,
+  LocateFixed,
   Map as MapIcon,
   MapPin,
+  Navigation,
   Plus,
   Search,
+  Star,
+  TrendingUp,
   Users,
   X,
 } from "lucide-react";
@@ -18,7 +23,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LocationMap, type MapMarkerProps } from "../../components/Map";
-import { api, type Restaurant } from "../../lib/api";
+import { api, type NearbyRestaurant, type Restaurant, type RestaurantSort } from "../../lib/api";
+import { formatDistance } from "../../lib/format";
 import { getRestaurantImage } from "../../lib/images";
 import { useDebounced } from "../../lib/use-debounced";
 import { UserSearch } from "../discover/UserSearch";
@@ -89,7 +95,7 @@ function CuisineAutocomplete({
         value={value}
         onFocus={() => setShowSuggestions(true)}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-full border border-border bg-background pl-10 pr-4 py-2.5 text-sm outline-none transition-all focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/20 placeholder:text-muted/50 focus-gentle"
+        className="w-full rounded-full border border-border bg-background pl-10 pr-4 py-2.5 text-sm outline-none transition-all focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/20 placeholder:text-muted/70 focus-gentle"
       />
       <AnimatePresence>
         {showSuggestions && filtered.length > 0 && (
@@ -166,7 +172,7 @@ function CityAutocomplete({
           if (e.key === "Enter") onChange(e.currentTarget.value.trim());
         }}
         onBlur={(e) => onChange(e.currentTarget.value.trim())}
-        className="w-full rounded-full border border-border bg-background pl-10 pr-4 py-2.5 text-sm outline-none transition-all focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/20 placeholder:text-muted/50 focus-gentle"
+        className="w-full rounded-full border border-border bg-background pl-10 pr-4 py-2.5 text-sm outline-none transition-all focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/20 placeholder:text-muted/70 focus-gentle"
       />
     </div>
   );
@@ -174,8 +180,27 @@ function CityAutocomplete({
 
 const PAGE_SIZE = 20;
 
+type CardRestaurant = Pick<
+  Restaurant,
+  "id" | "name" | "cuisine" | "city" | "address" | "averageScore" | "ratingCount" | "sponsored" | "coverPhotoUrl" | "lat" | "lng"
+> & { distanceKm?: number };
+
+const SORTS: { id: RestaurantSort; label: string; icon: typeof Star }[] = [
+  { id: "top", label: "Top rated", icon: Star },
+  { id: "popular", label: "Most popular", icon: TrendingUp },
+  { id: "new", label: "Newest", icon: Clock },
+];
+
+const RADII = [5, 15, 50];
+
+type GeoState =
+  | { status: "idle" }
+  | { status: "locating" }
+  | { status: "ready"; lat: number; lng: number }
+  | { status: "error"; message: string };
+
 type ExplorerCardProps = {
-  restaurant: Restaurant;
+  restaurant: CardRestaurant;
   index: number;
   isHovered: boolean;
   onHover: (id: string | null) => void;
@@ -215,9 +240,19 @@ const ExplorerCard = memo(function ExplorerCard({ restaurant, index, isHovered, 
               className="object-cover transition-transform duration-700 group-hover:scale-105"
             />
             <div className="absolute inset-0 bg-linear-to-t from-black/20 to-transparent" />
-            <div className="absolute left-6 top-6 flex h-12 w-12 items-center justify-center rounded-full bg-background shadow-xl">
-              <span className="font-serif text-sm font-black text-accent">{restaurant.averageScore?.toFixed(1) ?? "–"}</span>
+            <div
+              className="absolute left-5 top-5 flex h-12 min-w-12 items-center justify-center rounded-full bg-background px-2 shadow-xl"
+              aria-label={restaurant.averageScore != null ? `Rated ${restaurant.averageScore.toFixed(1)} out of 10` : "Not rated yet"}
+            >
+              <span className={`font-serif text-sm font-black ${restaurant.averageScore != null ? "text-accent" : "text-muted"}`}>
+                {restaurant.averageScore?.toFixed(1) ?? "New"}
+              </span>
             </div>
+            {restaurant.distanceKm != null && (
+              <span className="absolute bottom-4 left-5 inline-flex items-center gap-1 rounded-full bg-black/60 px-3 py-1 text-xs font-bold text-white backdrop-blur">
+                <Navigation className="h-3 w-3" aria-hidden="true" /> {formatDistance(restaurant.distanceKm)}
+              </span>
+            )}
             {restaurant.sponsored && (
               <span className="absolute right-6 top-6 rounded-full bg-white/95 px-3 py-1 text-[0.6rem] font-black uppercase tracking-widest text-amber-700 shadow">
                 Sponsored
@@ -250,13 +285,81 @@ export default function RestaurantExplorer({
   initialQuery = "",
   initialCuisine = "",
   initialCity = "",
-}: { initialQuery?: string; initialCuisine?: string; initialCity?: string } = {}) {
+  initialSort = "top",
+  initialNear = false,
+}: {
+  initialQuery?: string;
+  initialCuisine?: string;
+  initialCity?: string;
+  initialSort?: RestaurantSort;
+  initialNear?: boolean;
+} = {}) {
   const [hoveredRestaurantId, setHoveredRestaurantId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"spots" | "people">("spots");
   const [view, setView] = useState<"grid" | "map">("grid");
   const [search, setSearch] = useState(initialQuery);
   const [cuisine, setCuisine] = useState(initialCuisine);
   const [city, setCity] = useState(initialCity);
+  const [sort, setSort] = useState<RestaurantSort>(initialSort);
+  const [nearMe, setNearMe] = useState(initialNear);
+  const [radiusKm, setRadiusKm] = useState(15);
+  const [geo, setGeo] = useState<GeoState>({ status: "idle" });
+
+  const locate = useCallback(() => {
+    if (!("geolocation" in navigator)) {
+      setGeo({ status: "error", message: "Your browser can't share your location." });
+      return;
+    }
+    setGeo({ status: "locating" });
+    navigator.geolocation.getCurrentPosition(
+      (pos) => setGeo({ status: "ready", lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      (err) =>
+        setGeo({
+          status: "error",
+          message:
+            err.code === err.PERMISSION_DENIED
+              ? "Location access is off. Allow it in your browser settings to see places near you."
+              : "We couldn't find your location. Please try again.",
+        }),
+      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 5 * 60_000 },
+    );
+  }, []);
+
+  const toggleNearMe = () => {
+    if (nearMe) {
+      setNearMe(false);
+      return;
+    }
+    setNearMe(true);
+    if (geo.status !== "ready") locate();
+  };
+
+  // Arriving with ?near=1 (e.g. from the home page) asks for location once.
+  const askedOnMount = useRef(false);
+  useEffect(() => {
+    if (initialNear && !askedOnMount.current) {
+      askedOnMount.current = true;
+      const t = setTimeout(locate, 0);
+      return () => clearTimeout(t);
+    }
+  }, [initialNear, locate]);
+
+  const nearbyQuery = useQuery({
+    queryKey: [
+      "recommendations",
+      "nearby",
+      "explore",
+      geo.status === "ready" ? geo.lat.toFixed(3) : null,
+      geo.status === "ready" ? geo.lng.toFixed(3) : null,
+      radiusKm,
+    ],
+    queryFn: () =>
+      geo.status === "ready"
+        ? api.recommendations.nearby({ lat: geo.lat, lng: geo.lng, radiusKm, limit: 30 })
+        : Promise.resolve({ data: [] as NearbyRestaurant[], meta: { radiusKm, total: 0 } }),
+    enabled: nearMe && geo.status === "ready",
+    placeholderData: keepPreviousData,
+  });
 
   // Don't hit the API on every keystroke.
   const debouncedSearch = useDebounced(search.trim(), 300);
@@ -270,22 +373,39 @@ export default function RestaurantExplorer({
     hasNextPage,
     isFetchingNextPage,
   } = useInfiniteQuery({
-    queryKey: ["restaurants", debouncedSearch, debouncedCuisine, city],
+    queryKey: ["restaurants", debouncedSearch, debouncedCuisine, city, sort],
     queryFn: ({ pageParam }) =>
       api.restaurants.list({
         query: debouncedSearch || undefined,
         cuisine: debouncedCuisine || undefined,
         city: city || undefined,
+        sort,
         page: pageParam,
         limit: PAGE_SIZE,
       }),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.page * last.limit < last.total ? last.page + 1 : undefined),
     placeholderData: keepPreviousData,
+    enabled: !nearMe,
   });
 
-  const restaurants = useMemo(() => data?.pages.flatMap((p) => p.data) ?? [], [data]);
-  const total = data?.pages[0]?.total ?? 0;
+  const listRestaurants = useMemo(() => data?.pages.flatMap((p) => p.data) ?? [], [data]);
+  // Near-me results are filtered client-side by the same search/cuisine inputs.
+  const nearbyRestaurants = useMemo(() => {
+    const q = debouncedSearch.toLowerCase();
+    const c = debouncedCuisine.toLowerCase();
+    return (nearbyQuery.data?.data ?? []).filter(
+      (r) =>
+        (!q || r.name.toLowerCase().includes(q) || r.address.toLowerCase().includes(q)) &&
+        (!c || r.cuisine.toLowerCase() === c),
+    );
+  }, [nearbyQuery.data, debouncedSearch, debouncedCuisine]);
+  const restaurants: CardRestaurant[] = nearMe ? nearbyRestaurants : listRestaurants;
+  const total = nearMe ? nearbyRestaurants.length : data?.pages[0]?.total ?? 0;
+  const isLoadingResults = nearMe
+    ? geo.status === "locating" || (geo.status === "ready" && nearbyQuery.isLoading)
+    : loading;
+  const resultsError = nearMe ? nearbyQuery.isError : isError;
   const hasFilters = !!(search || cuisine || city);
 
   const markers = useMemo<MapMarkerProps[]>(
@@ -301,6 +421,8 @@ export default function RestaurantExplorer({
     setCuisine("");
     setCity("");
   }, []);
+
+  const userCenter = nearMe && geo.status === "ready" ? { lat: geo.lat, lng: geo.lng } : undefined;
 
   return (
     <APIProvider
@@ -372,7 +494,7 @@ export default function RestaurantExplorer({
                         onChange={(e) => setSearch(e.target.value)}
                         placeholder="Search restaurants"
                         aria-label="Search restaurants by name, city or address"
-                        className="w-full rounded-full border border-border bg-background pl-10 pr-4 py-2.5 text-sm outline-none transition-all focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/20 placeholder:text-muted/50 focus-gentle"
+                        className="w-full rounded-full border border-border bg-background pl-10 pr-4 py-2.5 text-sm outline-none transition-all focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/20 placeholder:text-muted/70 focus-gentle"
                       />
                     </div>
                     <CuisineAutocomplete value={cuisine} onChange={setCuisine} />
@@ -408,16 +530,78 @@ export default function RestaurantExplorer({
                   </div>
                 </div>
 
+                <div className="-mt-4 mb-10 flex flex-wrap items-center gap-3">
+                  <div
+                    role="radiogroup"
+                    aria-label="Sort restaurants"
+                    className={`flex flex-wrap items-center gap-1 rounded-full border border-border bg-surface p-1 shadow-sm ${nearMe ? "opacity-50" : ""}`}
+                  >
+                    {SORTS.map(({ id, label, icon: Icon }) => (
+                      <button
+                        key={id}
+                        role="radio"
+                        aria-checked={!nearMe && sort === id}
+                        disabled={nearMe}
+                        onClick={() => setSort(id)}
+                        className={`focus-gentle inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
+                          !nearMe && sort === id ? "bg-foreground text-background shadow" : "text-muted hover:text-foreground"
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5" aria-hidden="true" /> {label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    onClick={toggleNearMe}
+                    aria-pressed={nearMe}
+                    className={`focus-gentle inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-bold transition ${
+                      nearMe ? "border-accent bg-accent text-white shadow-md shadow-accent/20" : "border-border bg-surface text-foreground hover:border-accent hover:text-accent"
+                    }`}
+                  >
+                    {geo.status === "locating" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    Near me
+                  </button>
+                  {nearMe && geo.status === "ready" && (
+                    <div role="radiogroup" aria-label="Distance" className="flex items-center gap-1 rounded-full border border-border bg-surface p-1 shadow-sm">
+                      {RADII.map((r) => (
+                        <button
+                          key={r}
+                          role="radio"
+                          aria-checked={radiusKm === r}
+                          onClick={() => setRadiusKm(r)}
+                          className={`focus-gentle rounded-full px-3 py-1.5 text-xs font-bold transition ${radiusKm === r ? "bg-foreground text-background" : "text-muted hover:text-foreground"}`}
+                        >
+                          {r} km
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {nearMe && geo.status === "error" && (
+                  <div role="alert" className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
+                    <span>{geo.message}</span>
+                    <button onClick={locate} className="focus-gentle rounded-full bg-amber-900 px-4 py-1.5 text-xs font-bold text-white">
+                      Try again
+                    </button>
+                  </div>
+                )}
+
                 <div className="flex flex-col md:flex-row gap-10">
                   {/* Discovery list */}
                   <div className={`flex-1 md:w-3/5 ${view === "map" ? "hidden md:block" : "block"}`}>
-                    {!loading && restaurants.length > 0 && (
+                    {!isLoadingResults && restaurants.length > 0 && (
                       <p className="mb-5 text-xs font-bold uppercase tracking-widest text-muted" aria-live="polite">
                         {total} {total === 1 ? "spot" : "spots"}
-                        {hasFilters ? " match" : ""}
+                        {nearMe ? ` within ${radiusKm} km` : hasFilters ? " match" : ""}
+                        {!nearMe && ` · ${SORTS.find((x) => x.id === sort)?.label.toLowerCase()}`}
                       </p>
                     )}
-                    {loading ? (
+                    {nearMe && geo.status === "error" ? null : isLoadingResults ? (
                       <div className="grid gap-8 sm:grid-cols-2" aria-busy="true">
                         {Array.from({ length: 4 }).map((_, i) => (
                           <div key={i} className="overflow-hidden rounded-card border border-border bg-surface">
@@ -429,7 +613,7 @@ export default function RestaurantExplorer({
                           </div>
                         ))}
                       </div>
-                    ) : isError ? (
+                    ) : resultsError ? (
                       <p role="alert" className="rounded-2xl bg-red-50 px-5 py-4 text-sm text-red-700">
                         Couldn&apos;t load restaurants. Please refresh to try again.
                       </p>
@@ -446,7 +630,7 @@ export default function RestaurantExplorer({
                             />
                           ))}
                         </div>
-                        {hasNextPage && (
+                        {!nearMe && hasNextPage && (
                           <button
                             onClick={() => void fetchNextPage()}
                             disabled={isFetchingNextPage}
@@ -469,15 +653,31 @@ export default function RestaurantExplorer({
                             <Search className="h-8 w-8" />
                           </div>
                           <h3 className="font-serif text-3xl font-bold tracking-tight text-foreground md:text-4xl">
-                            {hasFilters ? "No spots match those filters." : "No spots yet."}
+                            {nearMe
+                              ? `Nothing rated within ${radiusKm} km yet.`
+                              : hasFilters
+                                ? "No spots match those filters."
+                                : "No spots yet."}
                           </h3>
                           <p className="mt-4 max-w-md text-base text-muted">
-                            {hasFilters
-                              ? "Try a different search, or add the place yourself so others can find it."
-                              : "Be the first to add a place you love."}
+                            {nearMe
+                              ? radiusKm < 50
+                                ? "Try a wider distance, or add a place you love nearby."
+                                : "Be the first to put your area on the map."
+                              : hasFilters
+                                ? "Try a different search, or add the place yourself so others can find it."
+                                : "Be the first to add a place you love."}
                           </p>
                           <div className="mt-8 flex flex-wrap justify-center gap-3">
-                            {hasFilters && (
+                            {nearMe && radiusKm < 50 && (
+                              <button
+                                onClick={() => setRadiusKm(radiusKm === 5 ? 15 : 50)}
+                                className="focus-gentle rounded-full border border-border px-6 py-3 text-sm font-bold text-foreground transition hover:border-foreground"
+                              >
+                                Search {radiusKm === 5 ? 15 : 50} km
+                              </button>
+                            )}
+                            {!nearMe && hasFilters && (
                               <button
                                 onClick={clearFilters}
                                 className="focus-gentle rounded-full border border-border px-6 py-3 text-sm font-bold text-foreground transition hover:border-foreground"
@@ -502,6 +702,7 @@ export default function RestaurantExplorer({
                     <div className="h-[60vh] md:h-full overflow-hidden rounded-section border border-border shadow-2xl">
                       <LocationMap
                         markers={markers}
+                        center={userCenter}
                         hoveredMarkerId={hoveredRestaurantId}
                         onMarkerHover={setHoveredRestaurantId}
                       />

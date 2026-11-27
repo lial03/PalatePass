@@ -146,15 +146,15 @@ export default function SettingsPage() {
               <div className="grid gap-6">
                 {/* Display Name */}
                 <div className="space-y-2">
-                  <label className="ml-2 text-xs font-bold uppercase tracking-widest text-muted">Display Name</label>
+                  <label htmlFor="settings-name" className="ml-2 text-xs font-bold uppercase tracking-widest text-muted">Display Name</label>
                   <div className="group relative flex items-center rounded-2xl border border-border/80 bg-surface px-4 transition-all focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/10">
                     <User className="h-5 w-5 text-muted transition-colors group-focus-within:text-accent" />
-                    <input
+                    <input id="settings-name"
                       type="text"
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                       placeholder="Your name"
-                      className="w-full bg-transparent px-3 py-4 text-sm outline-none placeholder-muted/50"
+                      className="w-full bg-transparent px-3 py-4 text-sm outline-none placeholder:text-muted/70"
                       required
                     />
                   </div>
@@ -162,10 +162,10 @@ export default function SettingsPage() {
 
                 {/* Email (Read Only for now) */}
                 <div className="space-y-2 opacity-60">
-                  <label className="ml-2 text-xs font-bold uppercase tracking-widest text-muted">Email Address</label>
+                  <label htmlFor="settings-email" className="ml-2 text-xs font-bold uppercase tracking-widest text-muted">Email Address</label>
                   <div className="flex items-center rounded-2xl border border-border/80 bg-surface/50 px-4">
                     <Mail className="h-5 w-5 text-muted" />
-                    <input
+                    <input id="settings-email"
                       type="email"
                       value={user.email}
                       disabled
@@ -177,14 +177,14 @@ export default function SettingsPage() {
 
                 {/* Bio */}
                 <div className="space-y-2">
-                  <label className="ml-2 text-xs font-bold uppercase tracking-widest text-muted">Bio</label>
+                  <label htmlFor="settings-bio" className="ml-2 text-xs font-bold uppercase tracking-widest text-muted">Bio</label>
                   <div className="group relative flex rounded-2xl border border-border/80 bg-surface p-4 transition-all focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/10">
                     <FileText className="mr-3 mt-1 h-5 w-5 shrink-0 text-muted transition-colors group-focus-within:text-accent" />
-                    <textarea
+                    <textarea id="settings-bio"
                       value={bio}
                       onChange={(e) => setBio(e.target.value)}
                       placeholder="What do you love to eat? Where should people trust you?"
-                      className="min-h-[120px] w-full bg-transparent text-sm outline-none placeholder-muted/50"
+                      className="min-h-[120px] w-full bg-transparent text-sm outline-none placeholder:text-muted/70"
                     />
                   </div>
                 </div>

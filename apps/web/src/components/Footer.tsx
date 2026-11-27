@@ -43,7 +43,7 @@ export function Footer() {
         </div>
         {COLUMNS.map((col) => (
           <div key={col.title}>
-            <p className="text-xs font-black uppercase tracking-widest text-muted/70">{col.title}</p>
+            <p className="text-xs font-black uppercase tracking-widest text-muted/80">{col.title}</p>
             <ul className="mt-4 space-y-3">
               {col.links.map((l) => (
                 <li key={l.href}>
@@ -57,7 +57,7 @@ export function Footer() {
         ))}
       </div>
       <div className="border-t border-border">
-        <p className="mx-auto max-w-7xl px-6 py-6 text-xs font-medium text-muted/70 sm:px-10 lg:px-12">
+        <p className="mx-auto max-w-7xl px-6 py-6 text-xs font-medium text-muted/80 sm:px-10 lg:px-12">
           © {new Date().getFullYear()} PalatePass
         </p>
       </div>

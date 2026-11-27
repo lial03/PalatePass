@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Bookmark,
   ChevronLeft,
   Flame,
   Heart,
@@ -16,12 +17,12 @@ import {
   UserCheck,
   UserPlus,
   Users,
-  X,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Avatar } from "../../../components/Avatar";
 import { Modal } from "../../../components/Modal";
 import { ShareQr } from "../../../components/ShareQr";
 import { TagList } from "../../../components/TagPicker";
@@ -38,6 +39,7 @@ import {
   ReviewFilters,
   type ReviewFilterState,
 } from "./ReviewFilters";
+import { SavedTab } from "./SavedTab";
 
 const PAGE_SIZE = 20;
 
@@ -91,93 +93,40 @@ function UserListModal({
     }
   }, [isOpen, type, userId]);
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-100 flex items-center justify-center p-6 sm:p-10">
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="absolute inset-0 bg-black/90 backdrop-blur-md"
-        onClick={onClose}
-      />
-      <motion.div
-        initial={{ opacity: 0, scale: 0.9, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.9, y: 20 }}
-        className="relative w-full max-w-lg overflow-hidden rounded-section border border-border bg-surface shadow-premium backdrop-blur-xl flex flex-col max-h-[80vh]"
-      >
-        <div className="p-8 border-b border-border flex items-center justify-between">
-          <div>
-            <p className="text-xs font-black uppercase tracking-[0.2em] text-accent">
-              Social Circle
-            </p>
-            <h2 className="mt-1 font-serif text-3xl font-bold text-foreground">
-              {title}
-            </h2>
-          </div>
-          <button
-            onClick={onClose}
-            className="rounded-full bg-black/5 p-2 text-muted hover:bg-black/10 hover:text-foreground transition"
-          >
-            <X className="h-5 w-5" />
-          </button>
+    <Modal open={isOpen} onClose={onClose} title={title} size="max-w-md">
+      {loading ? (
+        <div className="flex justify-center py-16">
+          <Loader2 className="h-8 w-8 animate-spin text-accent" aria-label="Loading" />
         </div>
-
-        <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
-          {loading ? (
-            <div className="flex justify-center py-20">
-              <Loader2 className="h-8 w-8 animate-spin text-accent" />
-            </div>
-          ) : users.length === 0 ? (
-            <div className="py-20 text-center">
-              <Users className="mx-auto h-12 w-12 text-muted/20 mb-4" />
-              <p className="text-muted font-medium italic">
-                Nothing to see here yet.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {users.map((user) => (
-                <Link
-                  key={user.id}
-                  href={`/users/${user.id}`}
-                  onClick={onClose}
-                  className="flex items-center justify-between rounded-ui bg-background p-4 hover:bg-surface transition group border border-border/50"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="h-12 w-12 overflow-hidden rounded-xl border border-border bg-surface-strong shrink-0">
-                      <Image
-                        src={
-                          user.avatarUrl || getAvatarUrl(user.displayName)
-                        }
-                        alt={user.displayName}
-                        width={48}
-                        height={48}
-                        unoptimized
-                        className="object-cover"
-                      />
-                    </div>
-                    <div>
-                      <p className="font-bold text-foreground group-hover:text-accent transition-colors">
-                        {user.displayName}
-                      </p>
-                      {user.bio && (
-                        <p className="text-xs text-muted line-clamp-1 italic">
-                          {user.bio}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  <ChevronLeft className="h-4 w-4 text-muted/20 rotate-180 group-hover:text-accent transition-all" />
-                </Link>
-              ))}
-            </div>
-          )}
+      ) : users.length === 0 ? (
+        <div className="py-16 text-center">
+          <Users className="mx-auto mb-4 h-12 w-12 text-muted/40" aria-hidden="true" />
+          <p className="font-medium text-muted">
+            {type === "followers" ? "No followers yet." : "Not following anyone yet."}
+          </p>
         </div>
-      </motion.div>
-    </div>
+      ) : (
+        <ul className="space-y-3">
+          {users.map((user) => (
+            <li key={user.id}>
+              <Link
+                href={`/users/${user.id}`}
+                onClick={onClose}
+                className="focus-gentle group flex items-center gap-4 rounded-ui border border-border/60 bg-surface p-3 transition hover:border-accent/40"
+              >
+                <Avatar name={user.displayName} src={user.avatarUrl} size={48} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-bold text-foreground transition-colors group-hover:text-accent">{user.displayName}</p>
+                  {user.bio && <p className="line-clamp-1 text-xs text-muted">{user.bio}</p>}
+                </div>
+                <ChevronLeft className="h-4 w-4 rotate-180 text-muted/40 transition group-hover:text-accent" aria-hidden="true" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Modal>
   );
 }
 
@@ -196,9 +145,7 @@ export default function UserProfileComponent() {
   const [isFollowing, setIsFollowing] = useState(false);
   const [followLoading, setFollowLoading] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<"collections" | "ratings" | "rankings">(
-    "collections",
-  );
+  const [activeTab, setActiveTab] = useState<"collections" | "ratings" | "rankings" | "saved">("ratings");
   const [showCreateList, setShowCreateList] = useState(false);
   const [newListName, setNewListName] = useState("");
   const [newListDesc, setNewListDesc] = useState("");
@@ -247,7 +194,7 @@ export default function UserProfileComponent() {
       setLists(listRes.data || []);
       setTasteMatch(matchData?.score ?? null);
       // Open on whichever tab actually has something to show.
-      if (!(listRes.data?.length) && (pData.ratings?.length ?? 0) > 0) setActiveTab("ratings");
+      if ((pData.ratings?.length ?? 0) === 0 && (listRes.data?.length ?? 0) > 0) setActiveTab("collections");
     } catch (err) {
       const message = err instanceof Error ? err.message : "";
       setError(/not found/i.test(message) ? "This profile doesn't exist." : "Couldn't load this profile.");
@@ -315,7 +262,7 @@ export default function UserProfileComponent() {
       setNewListName("");
       setNewListDesc("");
     } catch {
-      setCreateListError("Couldn't create the collection. Please try again.");
+      setCreateListError("Couldn't create the list. Please try again.");
     } finally {
       setCreatingList(false);
     }
@@ -461,7 +408,7 @@ export default function UserProfileComponent() {
             <div className="rounded-card bg-surface-strong p-8 flex items-center justify-between relative overflow-hidden ring-1 ring-border">
               <div className="relative z-10">
                 <p className="text-xs font-black uppercase tracking-[0.3em] text-accent">
-                  Epicurean Pulse
+                  You and them
                 </p>
                 <h3 className="mt-2 font-serif text-3xl font-bold text-foreground">
                   Taste Compatibility
@@ -550,28 +497,31 @@ export default function UserProfileComponent() {
           </div>
         )}
 
-        <div className="mt-16 flex items-center justify-center gap-2 rounded-full bg-surface-strong p-1.5 border border-border shadow-inner">
-          <button
-            onClick={() => setActiveTab("collections")}
-            aria-label="View Collections"
-            className={`flex-1 flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-xs font-black uppercase tracking-[0.2em] transition-all ${activeTab === "collections" ? "bg-foreground text-background shadow-xl" : "text-muted hover:text-foreground"}`}
-          >
-            <ListIcon className="h-4 w-4" /> Collections
-          </button>
-          <button
-            onClick={() => setActiveTab("rankings")}
-            aria-label="View Rankings"
-            className={`flex-1 flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-xs font-black uppercase tracking-[0.2em] transition-all ${activeTab === "rankings" ? "bg-foreground text-background shadow-xl" : "text-muted hover:text-foreground"}`}
-          >
-            <Trophy className="h-4 w-4" /> Rankings
-          </button>
-          <button
-            onClick={() => setActiveTab("ratings")}
-            aria-label="View Ratings"
-            className={`flex-1 flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-xs font-black uppercase tracking-[0.2em] transition-all ${activeTab === "ratings" ? "bg-foreground text-background shadow-xl" : "text-muted hover:text-foreground"}`}
-          >
-            <Star className="h-4 w-4" /> Reviews
-          </button>
+        <div
+          role="tablist"
+          aria-label="Profile sections"
+          className="mt-16 flex items-center gap-1 rounded-[1.75rem] border border-border bg-surface-strong p-1.5 shadow-inner sm:rounded-full"
+        >
+          {(
+            [
+              { id: "ratings" as const, label: "Reviews", icon: Star },
+              { id: "rankings" as const, label: "Rankings", icon: Trophy },
+              { id: "collections" as const, label: "Lists", icon: ListIcon },
+              ...(isSelf ? [{ id: "saved" as const, label: "Saved", icon: Bookmark }] : []),
+            ]
+          ).map(({ id: tabId, label, icon: Icon }) => (
+            <button
+              key={tabId}
+              role="tab"
+              aria-selected={activeTab === tabId}
+              onClick={() => setActiveTab(tabId)}
+              className={`focus-gentle flex min-w-0 flex-1 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-2.5 text-[0.7rem] font-black uppercase tracking-wider transition-all sm:flex-row sm:gap-2 sm:px-6 sm:py-3.5 sm:text-xs sm:tracking-widest ${
+                activeTab === tabId ? "bg-foreground text-background shadow-xl" : "text-muted hover:text-foreground"
+              }`}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" /> {label}
+            </button>
+          ))}
         </div>
 
         <div className="mt-16">
@@ -596,7 +546,7 @@ export default function UserProfileComponent() {
                 {!profile.ratings || profile.ratings.length === 0 ? (
                   <div className="rounded-section border border-dashed border-border bg-surface py-24 text-center">
                     <Trophy className="mx-auto h-16 w-16 text-muted/10 mb-6" />
-                    <p className="font-serif text-2xl text-muted/40 italic">
+                    <p className="font-serif text-2xl text-muted/80 italic">
                       {isSelf
                         ? "Rate restaurants to build your personal top list."
                         : "No rankings shared yet."}
@@ -640,7 +590,7 @@ export default function UserProfileComponent() {
                                 <span className="text-[0.65rem] font-black uppercase tracking-widest text-accent/70">
                                   {rating.restaurant.cuisine}
                                 </span>
-                                <span className="text-muted/30">·</span>
+                                <span className="text-muted/80">·</span>
                                 <span className="flex items-center gap-0.5 text-[0.65rem] font-medium text-muted">
                                   <MapPin className="h-2.5 w-2.5" /> {rating.restaurant.city}
                                 </span>
@@ -675,6 +625,10 @@ export default function UserProfileComponent() {
                   </div>
                 )}
               </motion.div>
+            ) : activeTab === "saved" ? (
+              <motion.div key="saved" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
+                <SavedTab />
+              </motion.div>
             ) : activeTab === "ratings" ? (
               <motion.div
                 key="ratings"
@@ -695,10 +649,10 @@ export default function UserProfileComponent() {
                 {!profile.ratings || profile.ratings.length === 0 ? (
                   <div className="rounded-section border border-dashed border-border bg-surface py-24 text-center">
                     <Star className="mx-auto h-16 w-16 text-muted/10 mb-6" />
-                    <p className="font-serif text-2xl text-muted/40 italic">
+                    <p className="font-serif text-2xl text-muted/80 italic">
                       {isSelf
                         ? "No ratings yet. Rate your first spot to get started."
-                        : "No culinary evidence shared yet."}
+                        : "No reviews yet."}
                     </p>
                   </div>
                 ) : (
@@ -760,7 +714,7 @@ export default function UserProfileComponent() {
                                 &ldquo;{rating.notes}&rdquo;
                               </p>
                             ) : (
-                              <p className="text-sm italic text-muted/60">Rated without notes.</p>
+                              <p className="text-sm italic text-muted/80">Rated without notes.</p>
                             )}
                             <TagList tags={rating.tags} className="mt-4" />
 
@@ -828,14 +782,14 @@ export default function UserProfileComponent() {
               >
                 <div className="flex items-center justify-between mb-8">
                   <h2 className="font-serif text-4xl font-bold text-foreground">
-                    Curated Collections
+                    Lists
                   </h2>
                   {isSelf && !showCreateList && (
                     <button
                       onClick={() => setShowCreateList(true)}
                       className="flex items-center gap-2 rounded-full bg-accent px-6 py-2.5 text-xs font-black uppercase tracking-widest text-white transition-all hover:bg-accent-strong shadow-premium shadow-accent/10"
                     >
-                      + Create Collection
+                      + New list
                     </button>
                   )}
                 </div>
@@ -851,24 +805,24 @@ export default function UserProfileComponent() {
                       <form onSubmit={handleCreateList} className="space-y-6">
                         <div className="space-y-2">
                           <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted ml-4">
-                            Collection Title
+                            Name
                           </label>
-                          <input
+                          <input aria-label="List name"
                             required
                             value={newListName}
                             onChange={(e) => setNewListName(e.target.value)}
                             placeholder="e.g. Kyoto Midnight Gems"
-                            className="w-full rounded-ui border border-border bg-background px-8 py-5 text-lg font-bold text-foreground outline-none focus:border-accent transition-all placeholder:text-muted/20"
+                            className="w-full rounded-ui border border-border bg-background px-8 py-5 text-lg font-bold text-foreground outline-none focus:border-accent transition-all placeholder:text-muted/70"
                           />
                         </div>
                         <div className="space-y-2">
                           <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted ml-4">
-                            Curatorial Theme
+                            Description (optional)
                           </label>
-                          <textarea
+                          <textarea aria-label="List description"
                             value={newListDesc}
                             onChange={(e) => setNewListDesc(e.target.value)}
-                            placeholder="Define the identity of this gastronomy circle..."
+                            placeholder="What ties these places together?"
                             className="w-full rounded-card border border-border bg-background px-8 py-6 text-foreground outline-none focus:border-accent transition-all min-h-30 resize-none leading-relaxed"
                           />
                         </div>
@@ -886,7 +840,7 @@ export default function UserProfileComponent() {
                             {creatingList ? (
                               <Loader2 className="h-5 w-5 animate-spin mx-auto" />
                             ) : (
-                              "Publish Collection"
+                              "Create list"
                             )}
                           </button>
                           <button
@@ -905,10 +859,10 @@ export default function UserProfileComponent() {
                 {lists.length === 0 ? (
                   <div className="rounded-section border border-dashed border-border bg-surface py-24 text-center">
                     <ListIcon className="mx-auto h-16 w-16 text-muted/10 mb-6" />
-                    <p className="font-serif text-2xl text-muted/40 italic">
+                    <p className="font-serif text-2xl text-muted/80 italic">
                       {isSelf
                         ? "No lists yet. Start one to group places you love."
-                        : "No public collections shared yet."}
+                        : "No lists yet."}
                     </p>
                   </div>
                 ) : (
@@ -934,7 +888,7 @@ export default function UserProfileComponent() {
                                   {list._count.items} Spots
                                 </span>
                                 <span className="h-1 w-1 rounded-full bg-border" />
-                                <span className="text-xs font-black uppercase tracking-[0.2em] text-muted/40">
+                                <span className="text-xs font-black uppercase tracking-[0.2em] text-muted/80">
                                   Updated{" "}
                                   {new Date(
                                     list.updatedAt,
@@ -978,7 +932,7 @@ export default function UserProfileComponent() {
         <ShareQr
           variant="plain"
           title={`${profile.displayName} on PalatePass`}
-          description={`See ${profile.displayName}'s top restaurants, reviews and collections.`}
+          description={`See ${profile.displayName}'s top restaurants, reviews and lists.`}
           path={`/users/${profile.id}`}
           downloadName={`${profile.displayName}-palatepass`}
         />

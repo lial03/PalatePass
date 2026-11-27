@@ -28,6 +28,52 @@ usersRouter.get("/search", async (request, response) => {
   response.json({ data: users });
 });
 
+function optionalViewerId(request: import("express").Request): string | null {
+  const cookies = (request as unknown as { cookies?: Record<string, string> }).cookies;
+  const header = request.header("authorization");
+  const rawToken = cookies?.pp_token ?? (header?.startsWith("Bearer ") ? header.slice(7).trim() : null);
+  if (!rawToken) return null;
+  try {
+    return verifyAuthToken(rawToken).sub;
+  } catch {
+    return null;
+  }
+}
+
+// GET /users/suggested — the community's most active reviewers, for people who don't follow anyone yet.
+usersRouter.get("/suggested", async (request, response) => {
+  const viewerId = optionalViewerId(request);
+  const limit = Math.min(20, Math.max(1, Number(request.query.limit) || 8));
+  const alreadyFollowing = viewerId
+    ? (await prisma.follow.findMany({ where: { followerId: viewerId }, select: { followingId: true } })).map((f) => f.followingId)
+    : [];
+  const exclude = viewerId ? [viewerId, ...alreadyFollowing] : [];
+
+  const users = await prisma.user.findMany({
+    where: { ratings: { some: {} }, ...(exclude.length ? { id: { notIn: exclude } } : {}) },
+    orderBy: [{ ratings: { _count: "desc" } }, { followers: { _count: "desc" } }],
+    take: limit,
+    select: {
+      id: true,
+      displayName: true,
+      avatarUrl: true,
+      bio: true,
+      _count: { select: { ratings: true, followers: true } },
+    },
+  });
+
+  response.json({
+    data: users.map((u) => ({
+      id: u.id,
+      displayName: u.displayName,
+      avatarUrl: u.avatarUrl,
+      bio: u.bio,
+      ratingCount: u._count.ratings,
+      followerCount: u._count.followers,
+    })),
+  });
+});
+
 usersRouter.get("/:id", async (request, response) => {
   const cookies = (request as any).cookies;
   const cookieToken = cookies?.pp_token;

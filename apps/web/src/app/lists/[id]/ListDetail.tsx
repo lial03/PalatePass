@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import Image from "next/image";
 import { ChevronLeft, List as ListIcon, Map as MapIcon, LayoutGrid, Trash2, Loader2, Globe, User, Clock, Share2 } from "lucide-react";
 import { LocationMap } from "../../../components/Map";
+import { Modal } from "../../../components/Modal";
 import { ShareQr } from "../../../components/ShareQr";
 import { useAuth } from "../../../context/AuthContext";
 import { api, type ListDetail } from "../../../lib/api";
@@ -32,7 +33,7 @@ export default function ListDetailComponent() {
       const res = await api.lists.get(id);
       setList(res.list);
     } catch {
-      setError("Failed to load collection");
+      setError("Couldn't load this list.");
     } finally {
       setLoading(false);
     }
@@ -41,6 +42,22 @@ export default function ListDetailComponent() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const handleDeleteList = async () => {
+    if (!list) return;
+    setDeleting(true);
+    setActionError(null);
+    try {
+      await api.lists.delete(list.id);
+      router.replace(`/users/${list.userId}`);
+    } catch {
+      setDeleting(false);
+      setConfirmDelete(false);
+      setActionError("Couldn't delete this list. Please try again.");
+    }
+  };
 
   const handleRemove = async (restaurantId: string) => {
     if (!list) return;
@@ -74,7 +91,7 @@ export default function ListDetailComponent() {
         <div className="mb-6 rounded-full bg-red-50 p-4 text-red-500">
             <Globe className="h-12 w-12" />
         </div>
-        <h1 className="font-serif text-3xl font-bold">{error || "Collection not found"}</h1>
+        <h1 className="font-serif text-3xl font-bold">{error || "This list doesn't exist."}</h1>
         <button onClick={() => router.back()} className="mt-8 rounded-full bg-foreground px-8 py-3 font-bold text-background transition hover:bg-black/80">
             Go Back
         </button>
@@ -114,7 +131,7 @@ export default function ListDetailComponent() {
                     <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-white shadow-lg shadow-accent/20">
                         <ListIcon className="h-6 w-6" />
                     </div>
-                    <span className="text-xs font-black uppercase tracking-widest text-accent">Discovery Collection</span>
+                    <span className="text-xs font-black uppercase tracking-widest text-accent">List</span>
                 </div>
                 <h1 className="font-serif text-5xl md:text-6xl text-foreground max-w-2xl">{list.name}</h1>
                 {list.description && (
@@ -128,7 +145,7 @@ export default function ListDetailComponent() {
                         <div className="h-8 w-8 rounded-full bg-surface-strong flex items-center justify-center overflow-hidden border border-border group-hover:border-accent transition-colors">
                             <User className="h-4 w-4 text-muted group-hover:text-accent" />
                         </div>
-                        <span className="text-sm font-bold text-muted group-hover:text-foreground transition-colors">Curated by {list.user.displayName}</span>
+                        <span className="text-sm font-bold text-muted group-hover:text-foreground transition-colors">By {list.user.displayName}</span>
                     </Link>
                     <div className="flex items-center gap-2 text-muted">
                         <Clock className="h-4 w-4" />
@@ -144,13 +161,15 @@ export default function ListDetailComponent() {
             <div className="flex rounded-full border border-glass-border bg-glass-bg p-1.5 shadow-premium self-start md:self-end backdrop-blur-md">
                 <button 
                     onClick={() => setViewMode("grid")}
-                    className={`flex items-center gap-2 rounded-full px-5 py-2 text-sm font-bold transition-all ${viewMode === "grid" ? 'bg-foreground text-background shadow-md' : 'text-muted hover:text-foreground'}`}
+                    aria-pressed={viewMode === "grid"}
+                    className={`focus-gentle flex items-center gap-2 rounded-full px-5 py-2 text-sm font-bold transition-all ${viewMode === "grid" ? 'bg-foreground text-background shadow-md' : 'text-muted hover:text-foreground'}`}
                 >
                     <LayoutGrid className="h-4 w-4" /> Grid
                 </button>
                 <button 
                     onClick={() => setViewMode("map")}
-                    className={`flex items-center gap-2 rounded-full px-5 py-2 text-sm font-bold transition-all ${viewMode === "map" ? 'bg-foreground text-background shadow-md' : 'text-muted hover:text-foreground'}`}
+                    aria-pressed={viewMode === "map"}
+                    className={`focus-gentle flex items-center gap-2 rounded-full px-5 py-2 text-sm font-bold transition-all ${viewMode === "map" ? 'bg-foreground text-background shadow-md' : 'text-muted hover:text-foreground'}`}
                 >
                     <MapIcon className="h-4 w-4" /> Map
                 </button>
@@ -161,7 +180,7 @@ export default function ListDetailComponent() {
             <div className="flex flex-col gap-10 lg:flex-row lg:items-start lg:justify-between">
                 <div className="max-w-md">
                     <h2 className="mb-4 flex items-center gap-2 font-serif text-3xl">
-                        <Share2 className="h-6 w-6 text-accent" /> Share this collection
+                        <Share2 className="h-6 w-6 text-accent" /> Share this list
                     </h2>
                     <p className="text-muted leading-relaxed">
                         Share this whole list with a link or a QR code.
@@ -175,7 +194,37 @@ export default function ListDetailComponent() {
                     />
                 </div>
             </div>
+            {isOwner && (
+              <div className="mt-10 flex justify-end border-t border-border pt-6">
+                <button
+                  onClick={() => setConfirmDelete(true)}
+                  className="focus-gentle inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold text-red-600 transition hover:bg-red-50"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" /> Delete list
+                </button>
+              </div>
+            )}
         </section>
+
+        <Modal open={confirmDelete} onClose={() => !deleting && setConfirmDelete(false)} eyebrow="Delete list" title={`Delete "${list.name}"?`} size="max-w-md">
+          <p className="text-muted">The restaurants stay on PalatePass; only this list goes. This can&apos;t be undone.</p>
+          <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <button
+              onClick={() => setConfirmDelete(false)}
+              disabled={deleting}
+              className="focus-gentle rounded-full border border-border px-6 py-3 text-sm font-bold text-foreground transition hover:bg-surface"
+            >
+              Keep it
+            </button>
+            <button
+              onClick={() => void handleDeleteList()}
+              disabled={deleting}
+              className="focus-gentle inline-flex items-center justify-center gap-2 rounded-full bg-red-600 px-6 py-3 text-sm font-bold text-white transition hover:bg-red-700 disabled:opacity-60"
+            >
+              {deleting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />} Delete list
+            </button>
+          </div>
+        </Modal>
 
         <div className="mt-12">
             {viewMode === "map" ? (

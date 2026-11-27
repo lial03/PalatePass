@@ -1,10 +1,11 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Flame, Loader2, Search, Users } from "lucide-react";
+import { Loader2, Search, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { PeopleToFollow } from "../../components/PeopleToFollow";
 import { api } from "../../lib/api";
 import { getAvatarUrl } from "../../lib/images";
 
@@ -45,12 +46,12 @@ export function UserSearch() {
     <div className="space-y-8">
       <div className="relative group max-w-2xl mx-auto">
         <Search className="absolute left-6 top-1/2 -translate-y-1/2 h-6 w-6 text-muted group-focus-within:text-accent transition-colors" />
-        <input
+        <input aria-label="Search people by name"
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search community by name or bio..."
-          className="w-full rounded-ui border border-border bg-surface pl-16 pr-8 py-6 text-xl text-foreground outline-none focus:border-accent/50 focus:ring-4 focus:ring-accent/5 transition-all placeholder:text-muted/40 shadow-sm"
+          placeholder="Search people by name"
+          className="w-full rounded-ui border border-border bg-surface pl-16 pr-8 py-6 text-xl text-foreground outline-none focus:border-accent/50 focus:ring-4 focus:ring-accent/5 transition-all placeholder:text-muted/70 shadow-sm"
         />
         {loading && (
           <div className="absolute right-6 top-1/2 -translate-y-1/2">
@@ -95,7 +96,7 @@ export function UserSearch() {
                     &ldquo;{user.bio}&rdquo;
                   </p>
                 ) : (
-                  <p className="mt-2 text-xs font-bold uppercase tracking-widest text-muted/30 min-h-10">
+                  <p className="mt-2 text-xs font-bold uppercase tracking-widest text-muted/80 min-h-10">
                     No bio shared
                   </p>
                 )}
@@ -117,25 +118,18 @@ export function UserSearch() {
           animate={{ opacity: 1 }}
           className="py-20 text-center"
         >
-          <Users className="mx-auto h-16 w-16 text-muted/20 mb-4" />
+          <Users className="mx-auto h-16 w-16 text-muted/40 mb-4" aria-hidden="true" />
           <p className="font-serif text-2xl text-muted">
-            No matching community members found.
+            No one by that name yet.
           </p>
         </motion.div>
       )}
 
       {!query && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="py-20 text-center"
-        >
-          <Flame className="mx-auto h-16 w-16 text-accent/20 mb-4" />
-          <h3 className="font-serif text-4xl text-foreground">
-            Discover Your Circle
-          </h3>
-          <p className="mt-3 text-muted text-lg font-medium max-w-md mx-auto">
-            Find people whose taste you trust and follow what they eat.
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="pt-4">
+          <PeopleToFollow title="Popular reviewers" limit={9} />
+          <p className="text-center text-sm font-medium text-muted">
+            Looking for someone specific? Search by name above.
           </p>
         </motion.div>
       )}

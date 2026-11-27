@@ -8,6 +8,7 @@ const now = new Date("2026-03-15T13:00:00.000Z");
 const { mockPrisma } = vi.hoisted(() => ({
   mockPrisma: {
     user: {
+      findMany: vi.fn(),
       findUnique: vi.fn(),
       update: vi.fn(),
     },
@@ -15,6 +16,7 @@ const { mockPrisma } = vi.hoisted(() => ({
       findMany: vi.fn(),
     },
     follow: {
+      findMany: vi.fn(),
       upsert: vi.fn(),
       deleteMany: vi.fn(),
     },
@@ -39,10 +41,33 @@ const token = signAuthToken({ sub: "user_1", email: "user1@test.com" });
 describe("users routes", () => {
   beforeEach(() => {
     mockPrisma.user.findUnique.mockReset();
+    mockPrisma.user.findMany.mockReset();
+    mockPrisma.follow.findMany.mockReset();
     mockPrisma.user.update.mockReset();
     mockPrisma.rating.findMany.mockReset();
     mockPrisma.follow.upsert.mockReset();
     mockPrisma.follow.deleteMany.mockReset();
+  });
+
+  it("suggests active reviewers, excluding the viewer and people they follow", async () => {
+    mockPrisma.follow.findMany.mockResolvedValueOnce([{ followingId: "user_3" }]);
+    mockPrisma.user.findMany.mockResolvedValueOnce([
+      { id: "user_2", displayName: "Lia", avatarUrl: null, bio: null, _count: { ratings: 12, followers: 3 } },
+    ]);
+    const res = await request(makeTestApp()).get("/users/suggested").set("Authorization", `Bearer ${token}`);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([
+      { id: "user_2", displayName: "Lia", avatarUrl: null, bio: null, ratingCount: 12, followerCount: 3 },
+    ]);
+    const where = mockPrisma.user.findMany.mock.calls[0][0].where;
+    expect(where.id.notIn).toEqual(["user_1", "user_3"]);
+  });
+
+  it("suggests reviewers to anonymous visitors", async () => {
+    mockPrisma.user.findMany.mockResolvedValueOnce([]);
+    const res = await request(makeTestApp()).get("/users/suggested");
+    expect(res.status).toBe(200);
+    expect(mockPrisma.follow.findMany).not.toHaveBeenCalled();
   });
 
   it("returns public profile summary", async () => {

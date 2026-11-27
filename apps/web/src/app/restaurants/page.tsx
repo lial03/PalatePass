@@ -14,13 +14,18 @@ const first = (value: string | string[] | undefined) =>
 
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
+  const sortParam = first(params.sort);
+  const sort = sortParam === "popular" || sortParam === "new" ? sortParam : "top";
+  const near = first(params.near) === "1";
   return (
     <RestaurantsPage
       // Re-mount when arriving from a different home-page search.
-      key={`${first(params.q)}|${first(params.cuisine)}|${first(params.city)}`}
+      key={`${first(params.q)}|${first(params.cuisine)}|${first(params.city)}|${sort}|${near}`}
       initialQuery={first(params.q)}
       initialCuisine={first(params.cuisine)}
       initialCity={first(params.city)}
+      initialSort={sort}
+      initialNear={near}
     />
   );
 }

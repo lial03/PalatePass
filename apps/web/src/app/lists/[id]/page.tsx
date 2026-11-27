@@ -9,14 +9,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const res = await serverApiGet<{ list: ListDetail }>(`/lists/${id}`);
   if (!res) {
-    return { title: "Collection | PalatePass", description: "Discover trusted restaurant reviews and collections." };
+    return { title: "List | PalatePass", description: "Restaurant lists from people you trust." };
   }
   const { list } = res;
   const description =
     list.description ||
-    `A curated collection of ${list.items.length} restaurants by ${list.user.displayName} on PalatePass.`;
+    `A list of ${list.items.length} restaurants by ${list.user.displayName} on PalatePass.`;
   return {
-    title: `${list.name} | PalatePass Collections`,
+    title: `${list.name} | PalatePass`,
     description,
     openGraph: { title: list.name, description },
   };

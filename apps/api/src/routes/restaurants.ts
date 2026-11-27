@@ -156,35 +156,80 @@ restaurantsRouter.get("/", async (request, response) => {
       : {}),
   };
 
-  // Independent queries run concurrently: each DB round-trip is the dominant cost.
-  const [total, restaurants] = await Promise.all([
-    prisma.restaurant.count({ where }),
-    prisma.restaurant.findMany({
-    where,
-    skip,
-    take: limit,
-    orderBy: [{ sponsored: "desc" }, { createdAt: "desc" }],
-    include: {
-      _count: { select: { ratings: true } },
-      // Only used to pick a cover photo; averages come from the aggregate below.
-      ratings: {
-        select: { photoUrls: true },
-        where: { photoUrls: { isEmpty: false } },
-        take: 1,
-        orderBy: { createdAt: "desc" },
-      },
+  const sort = request.query.sort === "top" || request.query.sort === "popular" ? request.query.sort : "new";
+  const include = {
+    _count: { select: { ratings: true } },
+    // Only used to pick a cover photo; averages come from the aggregate below.
+    ratings: {
+      select: { photoUrls: true },
+      where: { photoUrls: { isEmpty: false } },
+      take: 1,
+      orderBy: { createdAt: "desc" as const },
     },
-  }),
-  ]);
+  };
 
-  const averages = restaurants.length
-    ? await prisma.rating.groupBy({
+  let total: number;
+  let restaurants: unknown[];
+  let avgById: Map<string, number | null>;
+
+  if (sort === "new") {
+    // Independent queries run concurrently: each DB round-trip is the dominant cost.
+    const [count, rows] = await Promise.all([
+      prisma.restaurant.count({ where }),
+      prisma.restaurant.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: [{ sponsored: "desc" }, { createdAt: "desc" }],
+        include,
+      }),
+    ]);
+    total = count;
+    restaurants = rows;
+    const averages = rows.length
+      ? await prisma.rating.groupBy({
+          by: ["restaurantId"],
+          where: { restaurantId: { in: rows.map((r) => r.id) } },
+          _avg: { score: true },
+        })
+      : [];
+    avgById = new Map(averages.map((a) => [a.restaurantId, a._avg.score]));
+  } else {
+    // Rank every matching restaurant, then load just the requested page.
+    const [candidates, stats] = await Promise.all([
+      prisma.restaurant.findMany({ where, select: { id: true, createdAt: true }, take: 5000 }),
+      prisma.rating.groupBy({
         by: ["restaurantId"],
-        where: { restaurantId: { in: restaurants.map((r) => r.id) } },
+        where: { restaurant: where },
         _avg: { score: true },
+        _count: { score: true },
+      }),
+    ]);
+    const statById = new Map(stats.map((g) => [g.restaurantId, { avg: g._avg.score ?? 0, count: g._count.score }]));
+    const ranked = candidates
+      .map((c) => {
+        const st = statById.get(c.id);
+        const count = st?.count ?? 0;
+        return {
+          id: c.id,
+          createdAt: c.createdAt.getTime(),
+          count,
+          // Bayesian average, same prior as the leaderboard, so one lucky 10 can't top the list.
+          quality: st ? (st.avg * st.count + 5 * 3) / (st.count + 3) : -1,
+        };
       })
-    : [];
-  const avgById = new Map(averages.map((a) => [a.restaurantId, a._avg.score]));
+      .sort((a, b) =>
+        sort === "top"
+          ? b.quality - a.quality || b.count - a.count || b.createdAt - a.createdAt
+          : b.count - a.count || b.quality - a.quality || b.createdAt - a.createdAt,
+      );
+    total = ranked.length;
+    const pageIds = ranked.slice(skip, skip + limit).map((r) => r.id);
+    const rows = pageIds.length ? await prisma.restaurant.findMany({ where: { id: { in: pageIds } }, include }) : [];
+    const order = new Map(pageIds.map((id, i) => [id, i]));
+    restaurants = rows.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+    avgById = new Map(stats.map((g) => [g.restaurantId, g._avg.score]));
+  }
 
   const data = (restaurants as unknown as RestaurantListRow[]).map((r) => {
     const avg = avgById.get(r.id) ?? null;

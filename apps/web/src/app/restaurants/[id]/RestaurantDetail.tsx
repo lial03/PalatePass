@@ -79,7 +79,7 @@ function relativeDate(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
-const sectionLabel = "flex items-center gap-2.5 text-xs font-black uppercase tracking-[0.2em] text-muted/70";
+const sectionLabel = "flex items-center gap-2.5 text-xs font-black uppercase tracking-[0.2em] text-muted/80";
 
 /* -------------------------------------------------------------------------- */
 /*  Rating form — mounted fresh each time the modal opens, so it can prefill  */
@@ -164,7 +164,7 @@ function RatingForm({
                 className={`focus-gentle h-12 w-full rounded-2xl font-serif text-lg font-black transition-all duration-150 sm:w-12 ${
                   score === num
                     ? "scale-110 bg-accent text-white shadow-xl shadow-accent/30 ring-4 ring-accent/15"
-                    : "border border-border bg-white text-foreground/50 hover:border-accent/50 hover:text-accent"
+                    : "border border-border bg-white text-foreground/70 hover:border-accent/50 hover:text-accent"
                 }`}
               >
                 {num}
@@ -194,7 +194,7 @@ function RatingForm({
                 className={`focus-gentle flex flex-col items-center gap-1.5 rounded-2xl border px-3 py-4 transition-all ${
                   budgetTier === tier.id
                     ? "border-accent bg-accent text-white shadow-lg shadow-accent/20"
-                    : "border-border bg-white text-foreground/50 hover:border-accent/40 hover:text-accent"
+                    : "border-border bg-white text-foreground/70 hover:border-accent/40 hover:text-accent"
                 }`}
               >
                 <tier.icon className={`h-5 w-5 ${budgetTier === tier.id ? "text-white" : "text-accent/40"}`} />
@@ -213,7 +213,7 @@ function RatingForm({
                 onChange={(e) => setBudgetAmount(e.target.value)}
                 placeholder="Spend per person"
                 aria-label="Amount spent"
-                className="w-full rounded-ui border border-border bg-white/60 py-4 pl-12 pr-5 font-bold text-foreground outline-none transition-all placeholder:font-normal placeholder:text-muted/40 focus:border-accent/50 focus:ring-4 focus:ring-accent/5"
+                className="w-full rounded-ui border border-border bg-white/60 py-4 pl-12 pr-5 font-bold text-foreground outline-none transition-all placeholder:font-normal placeholder:text-muted/70 focus:border-accent/50 focus:ring-4 focus:ring-accent/5"
               />
             </div>
             <select
@@ -243,9 +243,9 @@ function RatingForm({
             onChange={(e) => setNotes(e.target.value)}
             maxLength={1000}
             placeholder="What should your friends order? What's the vibe?"
-            className="min-h-44 w-full resize-none rounded-ui border border-border bg-white/60 p-6 font-serif text-lg italic leading-relaxed text-foreground outline-none transition-all placeholder:text-muted/40 focus:border-accent/50 focus:ring-4 focus:ring-accent/5"
+            className="min-h-44 w-full resize-none rounded-ui border border-border bg-white/60 p-6 font-serif text-lg italic leading-relaxed text-foreground outline-none transition-all placeholder:text-muted/70 focus:border-accent/50 focus:ring-4 focus:ring-accent/5"
           />
-          <p className="text-right text-xs text-muted/60">{notes.length}/1000</p>
+          <p className="text-right text-xs text-muted/80">{notes.length}/1000</p>
         </div>
 
         <div className="space-y-4">
@@ -260,16 +260,16 @@ function RatingForm({
                   type="button"
                   aria-label="Remove photo"
                   onClick={() => setPhotoUrls((prev) => prev.filter((_, idx) => idx !== i))}
-                  className="absolute inset-0 flex items-center justify-center bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
+                  className="focus-gentle absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white shadow transition hover:bg-black"
                 >
-                  <X className="h-5 w-5" />
+                  <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             ))}
             <button
               type="button"
               onClick={openUploader}
-              className="focus-gentle flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-border bg-white text-muted/50 transition-all hover:border-accent/50 hover:text-accent"
+              className="focus-gentle flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-border bg-white text-muted/80 transition-all hover:border-accent/50 hover:text-accent"
             >
               <Plus className="h-6 w-6" />
               <span className="text-[0.6rem] font-black uppercase tracking-widest">Add</span>
@@ -341,7 +341,7 @@ function EditSpotForm({ restaurant, onDone }: { restaurant: Restaurant; onDone: 
         ] as const
       ).map(([fieldId, label, value, setter]) => (
         <div key={fieldId} className="space-y-2">
-          <label htmlFor={fieldId} className="ml-2 text-xs font-black uppercase tracking-widest text-muted/70">
+          <label htmlFor={fieldId} className="ml-2 text-xs font-black uppercase tracking-widest text-muted/80">
             {label}
           </label>
           <input id={fieldId} required value={value} onChange={(e) => setter(e.target.value)} className={field} />
@@ -642,7 +642,7 @@ export default function RestaurantDetail() {
                     className="focus-gentle flex items-center gap-2 rounded-full bg-accent px-8 py-4 text-sm font-bold tracking-wide text-white shadow-xl shadow-accent/20 transition hover:-translate-y-0.5 hover:bg-accent-strong"
                   >
                     {saveSuccess ? <CheckCircle2 className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
-                    {saveSuccess ? "Saved" : "Save to collection"}
+                    {saveSuccess ? "Saved" : "Add to list"}
                   </button>
 
                   <AnimatePresence>
@@ -654,10 +654,10 @@ export default function RestaurantDetail() {
                         transition={{ duration: 0.15 }}
                         className="absolute left-0 top-full z-50 mt-3 w-72 rounded-ui border border-glass-border bg-white/95 p-4 shadow-premium backdrop-blur-xl"
                       >
-                        <h4 className="mb-3 px-2 text-xs font-bold uppercase tracking-widest text-muted">Your collections</h4>
+                        <h4 className="mb-3 px-2 text-xs font-bold uppercase tracking-widest text-muted">Your lists</h4>
                         <div className="custom-scrollbar max-h-60 space-y-1 overflow-y-auto">
                           {userLists.length === 0 ? (
-                            <p className="px-2 py-4 text-center text-xs italic text-muted">You haven&apos;t created any collections yet.</p>
+                            <p className="px-2 py-4 text-center text-xs italic text-muted">You haven&apos;t made any lists yet.</p>
                           ) : (
                             userLists.map((list) => (
                               <button
@@ -677,13 +677,13 @@ export default function RestaurantDetail() {
                           )}
                         </div>
                         {saveToList.isError && (
-                          <p className="mt-2 px-2 text-xs font-medium text-red-600">Already in that collection, or something went wrong.</p>
+                          <p className="mt-2 px-2 text-xs font-medium text-red-600">Already in that list, or something went wrong.</p>
                         )}
                         <Link
                           href={`/users/${user?.id}`}
                           className="mt-2 block rounded-xl border border-dashed border-border p-2 text-center text-xs font-bold uppercase tracking-widest text-accent hover:bg-surface-strong"
                         >
-                          + New collection
+                          + New list
                         </Link>
                       </motion.div>
                     )}
@@ -694,8 +694,8 @@ export default function RestaurantDetail() {
                   onClick={() => requireUser() && wishlistMutation.mutate()}
                   disabled={wishlistMutation.isPending}
                   aria-pressed={isWishlisted}
-                  aria-label={isWishlisted ? "Remove from Want to Visit" : "Add to Want to Visit"}
-                  title={isWishlisted ? "Remove from Want to Visit" : "Want to Visit"}
+                  aria-label={isWishlisted ? "Remove from saved" : "Save for later"}
+                  title={isWishlisted ? "Remove from saved" : "Save for later"}
                   className={`focus-gentle group flex h-14 w-14 items-center justify-center rounded-full border transition ${
                     isWishlisted ? "border-accent bg-accent text-white hover:bg-accent-strong" : "border-border bg-white text-muted hover:border-accent hover:text-accent"
                   }`}
@@ -780,7 +780,7 @@ export default function RestaurantDetail() {
               </div>
               {ratings.length > 0 && (
                 <button
-                  id="btn-lend-lens"
+                  id="btn-rate"
                   onClick={openRatingModal}
                   className="focus-gentle group inline-flex items-center gap-3 self-start rounded-full bg-foreground px-8 py-4 text-sm font-bold tracking-wide text-background transition hover:-translate-y-0.5 hover:shadow-premium md:self-auto"
                 >
@@ -795,7 +795,7 @@ export default function RestaurantDetail() {
                 <Info className="mb-4 h-12 w-12 text-muted/20" />
                 <p className="font-serif text-2xl text-muted">No ratings yet. Be the first to share your take.</p>
                 <button
-                  id="btn-lend-lens-empty"
+                  id="btn-rate-empty"
                   onClick={openRatingModal}
                   className="mt-8 rounded-full bg-accent px-8 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-accent-strong"
                 >
@@ -834,7 +834,7 @@ export default function RestaurantDetail() {
                       {rating.notes ? (
                         <p className="line-clamp-4 font-serif text-lg italic leading-relaxed text-foreground">&ldquo;{rating.notes}&rdquo;</p>
                       ) : (
-                        <p className="text-sm italic text-muted/70">Rated without notes.</p>
+                        <p className="text-sm italic text-muted/80">Rated without notes.</p>
                       )}
 
                       <TagList tags={rating.tags} className="mt-4" />
@@ -1013,7 +1013,7 @@ export default function RestaurantDetail() {
             <AlertTriangle className="h-8 w-8" />
           </div>
           <p className="mb-8 text-sm font-medium text-muted">
-            This can&apos;t be undone. All ratings, photos and collection entries for {restaurant.name} will be removed.
+            This can&apos;t be undone. All ratings, photos and list entries for {restaurant.name} will be removed.
           </p>
           {deleteSpot.isError && (
             <p role="alert" className="mb-4 rounded-2xl bg-red-50 px-4 py-3 text-sm font-medium text-red-600">

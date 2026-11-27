@@ -73,12 +73,12 @@ export function ReviewFilters({
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <label className="relative flex-1">
           <span className="sr-only">Search reviews</span>
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted/50" />
-          <input
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted/80" />
+          <input aria-label="Search your reviews"
             value={value.query}
             onChange={(e) => set("query", e.target.value)}
             placeholder="Search by restaurant, city or notes"
-            className="w-full rounded-full border border-border bg-background py-2.5 pl-11 pr-4 text-sm text-foreground outline-none transition placeholder:text-muted/50 focus:border-accent/50 focus:ring-4 focus:ring-accent/5"
+            className="w-full rounded-full border border-border bg-background py-2.5 pl-11 pr-4 text-sm text-foreground outline-none transition placeholder:text-muted/70 focus:border-accent/50 focus:ring-4 focus:ring-accent/5"
           />
         </label>
         <div className="flex flex-wrap items-center gap-2">

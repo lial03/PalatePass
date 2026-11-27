@@ -1,6 +1,7 @@
 import { MapPin, Navigation, Star } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { formatDistance } from "../lib/format";
 import { getRestaurantImage } from "../lib/images";
 
 type CompactRestaurantCardProps = {
@@ -41,13 +42,13 @@ export function CompactRestaurantCard({ restaurant, caption, distanceKm, chips }
         </span>
         {restaurant.averageScore !== null && (
           <span className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-xs font-black text-accent shadow">
-            <Star className="h-3 w-3 fill-accent" /> {restaurant.averageScore.toFixed(1)}
+            <Star className="h-3 w-3 fill-accent" aria-hidden="true" /> {restaurant.averageScore.toFixed(1)}
           </span>
         )}
         {distanceKm !== undefined && (
           <span className="absolute bottom-3 left-3 flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-foreground shadow">
             <Navigation className="h-3 w-3 text-accent" />
-            {distanceKm < 1 ? `${Math.round(distanceKm * 1000)} m` : `${distanceKm.toFixed(1)} km`}
+            {formatDistance(distanceKm)}
           </span>
         )}
       </div>
@@ -56,8 +57,8 @@ export function CompactRestaurantCard({ restaurant, caption, distanceKm, chips }
           {restaurant.name}
         </h3>
         <p className="mt-1 flex items-center gap-1 text-xs font-medium text-muted">
-          <MapPin className="h-3 w-3" /> {restaurant.city}
-          <span className="mx-1 text-muted/40">·</span>
+          <MapPin className="h-3 w-3" aria-hidden="true" /> {restaurant.city}
+          <span className="mx-1 text-muted/80" aria-hidden="true">·</span>
           {restaurant.ratingCount} {restaurant.ratingCount === 1 ? "rating" : "ratings"}
           {restaurant.sponsored && <span className="ml-auto text-[0.6rem] font-black uppercase tracking-widest text-amber-700">Sponsored</span>}
         </p>

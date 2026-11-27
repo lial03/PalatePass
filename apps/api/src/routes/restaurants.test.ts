@@ -141,6 +141,48 @@ describe("restaurants routes", () => {
 
   // --- POST /restaurants ---
 
+  it("sorts by Bayesian quality when sort=top", async () => {
+    mockPrisma.restaurant.findMany
+      .mockResolvedValueOnce([
+        { id: "lucky", createdAt: now },
+        { id: "solid", createdAt: now },
+        { id: "unrated", createdAt: now },
+      ])
+      .mockImplementationOnce(async ({ where }: { where: { id: { in: string[] } } }) =>
+        where.id.in.map((id) => ({
+          id, name: id, address: "a", city: "c", countryCode: null, countryName: null, cuisine: "Thai",
+          googlePlaceId: null, submissionNotes: null, lat: null, lng: null, createdBy: "u", createdAt: now,
+          sponsored: false, _count: { ratings: 0 }, ratings: [],
+        })),
+      );
+    mockPrisma.rating.groupBy.mockResolvedValueOnce([
+      { restaurantId: "lucky", _avg: { score: 10 }, _count: { score: 1 } },
+      { restaurantId: "solid", _avg: { score: 9 }, _count: { score: 12 } },
+    ]);
+    const res = await request(makeTestApp()).get("/restaurants?sort=top");
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((r: { id: string }) => r.id)).toEqual(["solid", "lucky", "unrated"]);
+    expect(res.body.total).toBe(3);
+  });
+
+  it("sorts by rating count when sort=popular", async () => {
+    mockPrisma.restaurant.findMany
+      .mockResolvedValueOnce([{ id: "quiet", createdAt: now }, { id: "busy", createdAt: now }])
+      .mockImplementationOnce(async ({ where }: { where: { id: { in: string[] } } }) =>
+        where.id.in.map((id) => ({
+          id, name: id, address: "a", city: "c", countryCode: null, countryName: null, cuisine: "Thai",
+          googlePlaceId: null, submissionNotes: null, lat: null, lng: null, createdBy: "u", createdAt: now,
+          sponsored: false, _count: { ratings: 0 }, ratings: [],
+        })),
+      );
+    mockPrisma.rating.groupBy.mockResolvedValueOnce([
+      { restaurantId: "quiet", _avg: { score: 10 }, _count: { score: 2 } },
+      { restaurantId: "busy", _avg: { score: 7 }, _count: { score: 30 } },
+    ]);
+    const res = await request(makeTestApp()).get("/restaurants?sort=popular");
+    expect(res.body.data.map((r: { id: string }) => r.id)).toEqual(["busy", "quiet"]);
+  });
+
   it("creates a restaurant when authenticated", async () => {
     mockPrisma.restaurant.create.mockResolvedValueOnce(sampleRestaurant);
 

@@ -68,6 +68,11 @@ a {
   text-decoration: none;
 }
 
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 ::selection {
   background: rgba(192, 57, 43, 0.15);
 }
@@ -75,25 +80,14 @@ a {
 
 /* Component classes are layered so Tailwind utilities (transition, outline, …) still override them. */
 @layer components {
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border-width: 0;
-}
-
 .focus-gentle {
   outline: none;
-  transition: box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* Clearly visible keyboard focus (WCAG 2.4.7). Mouse clicks don't trigger :focus-visible. */
 .focus-gentle:focus-visible {
-  box-shadow: 0 0 0 4px rgba(192, 57, 43, 0.15);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 }
 

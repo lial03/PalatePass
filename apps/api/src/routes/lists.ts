@@ -164,4 +164,18 @@ listsRouter.delete("/:id/items/:restaurantId", requireAuth, async (request: Auth
   response.status(204).send();
 });
 
+// DELETE /lists/:id - Delete one of your own lists (items cascade)
+listsRouter.delete("/:id", requireAuth, async (request: AuthenticatedRequest, response) => {
+  const listId = Array.isArray(request.params.id) ? request.params.id[0] : request.params.id;
+  const userId = request.authUser!.id;
+
+  const { count } = await prisma.list.deleteMany({ where: { id: listId, userId } });
+  if (count === 0) {
+    response.status(404).json({ message: "List not found" });
+    return;
+  }
+
+  response.status(204).send();
+});
+
 export { listsRouter };

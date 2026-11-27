@@ -230,13 +230,21 @@ recommendationsRouter.get("/nearby", async (request, response) => {
       lat: { gte: lat - latDelta, lte: lat + latDelta },
       lng: { gte: lng - lngDelta, lte: lng + lngDelta },
     },
-    select: restaurantCardSelect,
+    select: {
+      ...restaurantCardSelect,
+      // Newest photo only, for the card image.
+      ratings: { select: { photoUrls: true }, where: { photoUrls: { isEmpty: false } }, orderBy: { createdAt: "desc" }, take: 1 },
+    },
     take: 500,
   });
 
   const inRadius = candidates
     .filter((r) => r.lat !== null && r.lng !== null)
-    .map((r) => ({ ...r, distanceKm: haversineKm(lat, lng, r.lat!, r.lng!) }))
+    .map(({ ratings, ...r }) => ({
+      ...r,
+      coverPhotoUrl: ratings[0]?.photoUrls[0] ?? null,
+      distanceKm: haversineKm(lat, lng, r.lat!, r.lng!),
+    }))
     .filter((r) => r.distanceKm <= radiusKm);
 
   const stats = inRadius.length
@@ -315,7 +323,7 @@ recommendationsRouter.get("/similar", requireAuth, async (request: Authenticated
         ...(topTagNames.length ? [{ ratings: { some: { tags: { some: { name: { in: topTagNames } } } } } }] : []),
       ],
     },
-    select: { ...restaurantCardSelect, ratings: { select: { score: true, tags: { select: { name: true } } } } },
+    select: { ...restaurantCardSelect, ratings: { select: { score: true, photoUrls: true, tags: { select: { name: true } } }, orderBy: { createdAt: "desc" } } },
     take: 300,
   });
 
@@ -333,6 +341,7 @@ recommendationsRouter.get("/similar", requireAuth, async (request: Authenticated
       return {
         id: r.id, name: r.name, address: r.address, city: r.city, cuisine: r.cuisine,
         lat: r.lat, lng: r.lng, sponsored: r.sponsored,
+        coverPhotoUrl: r.ratings.find((x) => x.photoUrls.length > 0)?.photoUrls[0] ?? null,
         averageScore: avg !== null ? Math.round(avg * 10) / 10 : null,
         ratingCount: count,
         sharedTags: sharedTags.slice(0, 3),

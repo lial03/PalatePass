@@ -78,7 +78,7 @@ export function TagPicker({ value, onChange }: TagPickerProps) {
           disabled={atLimit}
           placeholder={atLimit ? `Up to ${MAX_TAGS_PER_RATING} tags` : "Add your own tag…"}
           aria-label="Custom tag"
-          className="flex-1 rounded-full border border-border bg-white/60 px-5 py-3 text-sm text-foreground outline-none transition focus:border-accent/50 focus:ring-4 focus:ring-accent/5 placeholder:text-muted/50 disabled:opacity-50"
+          className="flex-1 rounded-full border border-border bg-white/60 px-5 py-3 text-sm text-foreground outline-none transition focus:border-accent/50 focus:ring-4 focus:ring-accent/5 placeholder:text-muted/70 disabled:opacity-50"
         />
         <button
           type="button"

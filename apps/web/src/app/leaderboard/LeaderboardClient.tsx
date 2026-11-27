@@ -7,17 +7,17 @@ import { motion, AnimatePresence } from "framer-motion";
 import { MapPin, Star, Trophy, Search, ChevronRight, Flame } from "lucide-react";
 import { api, type LeaderboardEntry } from "../../lib/api";
 
-const POPULAR_CITIES = [
-  "New York", "London", "Paris", "Tokyo", "Barcelona",
-  "Rome", "Bangkok", "Dubai", "Singapore", "Los Angeles",
-  "Sydney", "Berlin", "Amsterdam", "Copenhagen", "Nairobi",
-];
-
-const CUISINES = [
-  "Italian", "Japanese", "French", "Mexican", "Chinese",
-  "Indian", "Thai", "Mediterranean", "Korean", "American",
-  "Seafood", "Vegan", "Steakhouse", "Spanish",
-];
+/** Most common values first, so chips reflect where the community actually eats. */
+function topValues(values: string[], max: number) {
+  const counts = new Map<string, { label: string; n: number }>();
+  for (const v of values) {
+    const key = v.trim().toLowerCase();
+    if (!key) continue;
+    const prev = counts.get(key);
+    counts.set(key, { label: prev?.label ?? v.trim(), n: (prev?.n ?? 0) + 1 });
+  }
+  return [...counts.values()].sort((a, b) => b.n - a.n).slice(0, max).map((x) => x.label);
+}
 
 function RankBadge({ rank }: { rank: number }) {
   if (rank === 1) return (
@@ -85,7 +85,7 @@ function LeaderboardRow({ entry }: { entry: LeaderboardEntry }) {
           </span>
         </div>
 
-        <ChevronRight className="h-4 w-4 text-muted/30 group-hover:text-accent transition-colors shrink-0" />
+        <ChevronRight className="h-4 w-4 text-muted/80 group-hover:text-accent transition-colors shrink-0" />
       </Link>
     </motion.div>
   );
@@ -104,6 +104,15 @@ export default function LeaderboardClient() {
 
   const entries = data?.data ?? [];
 
+  // Unfiltered snapshot, used only to build filter chips that lead somewhere.
+  const { data: overview } = useQuery({
+    queryKey: ["leaderboard", "overview"],
+    queryFn: () => api.leaderboard.get({ limit: 50 }),
+    staleTime: 5 * 60_000,
+  });
+  const cityChips = topValues((overview?.data ?? []).map((e) => e.city), 12);
+  const cuisineChips = topValues((overview?.data ?? []).map((e) => e.cuisine), 14);
+
   const handleCitySearch = (e: React.FormEvent) => {
     e.preventDefault();
     setCity(cityInput.trim());
@@ -117,10 +126,10 @@ export default function LeaderboardClient() {
           Community Rankings
         </span>
         <h1 className="mt-6 font-serif text-5xl font-bold tracking-tight text-foreground md:text-6xl leading-[1.1]">
-          City <span className="text-accent italic">Leaderboard</span>
+          City <span className="text-accent italic">rankings</span>
         </h1>
         <p className="mt-4 text-lg text-muted font-medium">
-          The definitive ranked list of the best tables — scored by real diners, not algorithms.
+          The best-rated restaurants in each city, ranked by the community. One lucky 10 can&apos;t top the list.
         </p>
       </div>
 
@@ -129,8 +138,8 @@ export default function LeaderboardClient() {
         {/* City search */}
         <form onSubmit={handleCitySearch} className="flex gap-3">
           <div className="relative flex-1">
-            <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted/40" />
-            <input
+            <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted/80" />
+            <input aria-label="City"
               type="text"
               value={cityInput}
               onChange={(e) => setCityInput(e.target.value)}
@@ -156,36 +165,43 @@ export default function LeaderboardClient() {
         </form>
 
         {/* Quick city chips */}
-        <div className="flex flex-wrap gap-2">
-          {POPULAR_CITIES.map((c) => (
+        {cityChips.length > 1 && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Cities">
+          {cityChips.map((c) => (
             <button
               key={c}
-              onClick={() => { setCity(c); setCityInput(c); }}
-              className={`rounded-full border px-4 py-1.5 text-xs font-bold transition ${city === c ? "border-accent bg-accent text-white" : "border-border bg-surface text-muted hover:border-accent/50 hover:text-accent"}`}
+              onClick={() => { const next = city === c ? "" : c; setCity(next); setCityInput(next); }}
+              aria-pressed={city === c}
+              className={`focus-gentle rounded-full border px-4 py-1.5 text-xs font-bold transition ${city === c ? "border-accent bg-accent text-white" : "border-border bg-surface text-muted hover:border-accent/50 hover:text-accent"}`}
             >
               {c}
             </button>
           ))}
         </div>
+        )}
 
         {/* Cuisine filter */}
-        <div className="flex flex-wrap gap-2">
+        {cuisineChips.length > 1 && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Cuisines">
           <button
             onClick={() => setCuisine("")}
-            className={`rounded-full border px-4 py-1.5 text-xs font-bold transition ${!cuisine ? "border-foreground bg-foreground text-background" : "border-border bg-surface text-muted hover:border-foreground/50"}`}
+            aria-pressed={!cuisine}
+            className={`focus-gentle rounded-full border px-4 py-1.5 text-xs font-bold transition ${!cuisine ? "border-foreground bg-foreground text-background" : "border-border bg-surface text-muted hover:border-foreground/50"}`}
           >
-            All Cuisines
+            All cuisines
           </button>
-          {CUISINES.map((c) => (
+          {cuisineChips.map((c) => (
             <button
               key={c}
               onClick={() => setCuisine(c === cuisine ? "" : c)}
-              className={`rounded-full border px-4 py-1.5 text-xs font-bold transition ${cuisine === c ? "border-accent bg-accent text-white" : "border-border bg-surface text-muted hover:border-accent/50 hover:text-accent"}`}
+              aria-pressed={cuisine === c}
+              className={`focus-gentle rounded-full border px-4 py-1.5 text-xs font-bold transition ${cuisine === c ? "border-accent bg-accent text-white" : "border-border bg-surface text-muted hover:border-accent/50 hover:text-accent"}`}
             >
               {c}
             </button>
           ))}
         </div>
+        )}
       </div>
 
       {/* Results header */}
@@ -215,17 +231,17 @@ export default function LeaderboardClient() {
           className="rounded-section border border-dashed border-border bg-surface py-24 text-center"
         >
           <Trophy className="mx-auto mb-4 h-12 w-12 text-muted/20" />
-          <p className="font-serif text-2xl text-muted/60">
+          <p className="font-serif text-2xl font-bold text-foreground">
             No ranked spots yet{city ? ` in ${city}` : ""}.
           </p>
-          <p className="mt-2 text-sm text-muted/40">
+          <p className="mt-2 text-muted">
             Be the first to add and rate a restaurant here.
           </p>
           <Link
             href="/restaurants/add"
-            className="mt-6 inline-flex items-center rounded-full bg-accent px-6 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-accent-strong"
+            className="focus-gentle mt-6 inline-flex items-center rounded-full bg-accent px-6 py-3 text-sm font-bold text-white shadow-md shadow-accent/20 transition hover:bg-accent-strong"
           >
-            Add a Restaurant
+            Add a restaurant
           </Link>
         </motion.div>
       ) : (
