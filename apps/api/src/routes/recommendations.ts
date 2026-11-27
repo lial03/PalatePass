@@ -4,6 +4,9 @@ import { requireAuth, type AuthenticatedRequest } from "../middleware/auth.js";
 
 const recommendationsRouter = Router();
 
+/** Ratings are 1-10; 7+ counts as a genuine endorsement. */
+const HIGH_SCORE_THRESHOLD = 7;
+
 type NetworkRating = {
   score: number;
   userId: string;
@@ -53,7 +56,7 @@ recommendationsRouter.get(
 
     if (followingIds.length === 0) {
       const globalRatings = await prisma.rating.findMany({
-        where: { score: { gte: 4 } },
+        where: { score: { gte: HIGH_SCORE_THRESHOLD } },
         include: {
           user: { select: { id: true, displayName: true } },
           restaurant: { select: { id: true, name: true, address: true, city: true, cuisine: true, lat: true, lng: true } },
@@ -95,7 +98,7 @@ recommendationsRouter.get(
     const networkRatings = (await prisma.rating.findMany({
       where: {
         userId: { in: followingIds },
-        score: { gte: 4 },
+        score: { gte: HIGH_SCORE_THRESHOLD },
       },
       include: {
         user: {

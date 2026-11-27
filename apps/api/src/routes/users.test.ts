@@ -197,6 +197,22 @@ describe("users routes", () => {
       expect(res.body.score).toBe(100);
     });
 
+    it("treats a full 1-vs-10 disagreement as zero similarity, not negative", async () => {
+      const base = { restaurantId: "r1", tags: [{ name: "cozy" }], restaurant: { cuisine: "Italian" } };
+      mockPrisma.user.findUnique.mockResolvedValueOnce({ id: "user_2" });
+      mockPrisma.rating.findMany
+        .mockResolvedValueOnce([{ ...base, score: 1 }])
+        .mockResolvedValueOnce([{ ...base, score: 10 }]);
+
+      const res = await request(makeTestApp())
+        .get("/users/user_2/taste-match")
+        .set("Authorization", `Bearer ${token}`);
+
+      expect(res.status).toBe(200);
+      // Restaurant agreement contributes 0; cuisine (35%) + tags (25%) overlap fully.
+      expect(res.body.score).toBe(60);
+    });
+
     it("returns a partial score for partial overlap", async () => {
       mockPrisma.user.findUnique.mockResolvedValueOnce({ id: "user_2" });
       mockPrisma.rating.findMany

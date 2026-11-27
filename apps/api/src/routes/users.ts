@@ -306,10 +306,11 @@ usersRouter.get("/:id/taste-match", requireAuth, async (request: AuthenticatedRe
   const commonIds = [...myMap.keys()].filter((id) => theirMap.has(id));
   const totalUnique = new Set([...myMap.keys(), ...theirMap.keys()]).size;
 
+  // Scores are 1-10, so the largest possible disagreement is 9.
   let restaurantScore = 0;
   if (commonIds.length > 0) {
     const avgSimilarity =
-      commonIds.reduce((sum: number, id) => sum + 1 - Math.abs(myMap.get(id)! - theirMap.get(id)!) / 4, 0) /
+      commonIds.reduce((sum: number, id) => sum + 1 - Math.abs(myMap.get(id)! - theirMap.get(id)!) / 9, 0) /
       commonIds.length;
     restaurantScore = avgSimilarity * (commonIds.length / totalUnique);
   }
