@@ -23,8 +23,12 @@ function RecommendationCard({ rec, wishlistIds }: { rec: Recommendation; wishlis
   });
 
   return (
-    <div className="group relative flex h-[28rem] flex-col justify-end overflow-hidden rounded-[2rem] border border-border/40 bg-surface shadow-md transition-all duration-300 hover:-translate-y-2 hover:shadow-[0_25px_50px_rgba(192,57,43,0.15)]">
-      <Link href={`/restaurants/${rec.restaurantId}`} className="absolute inset-0 z-0" />
+    <div className="spotlight-card group relative flex h-[28rem] flex-col justify-end overflow-hidden rounded-[2rem] border border-border/60 bg-surface shadow-md transition-all duration-300 hover:-translate-y-2 hover:border-accent/40 hover:shadow-[0_25px_50px_rgba(192,57,43,0.15)]">
+      <Link href={`/restaurants/${rec.restaurantId}`} className="absolute inset-0 z-[5]" aria-label={rec.name} />
+      <div
+        className="pointer-events-none absolute -inset-px z-20 rounded-[inherit] opacity-0 transition duration-300 group-hover:opacity-100 mix-blend-overlay"
+        style={{ background: "radial-gradient(400px circle at var(--mouse-x, 0) var(--mouse-y, 0), rgba(255,255,255,0.8), transparent 40%)" }}
+      />
       {/* Background Image Overlay */}
       <div 
         className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105"
@@ -57,7 +61,7 @@ function RecommendationCard({ rec, wishlistIds }: { rec: Recommendation; wishlis
       </div>
 
       {/* Content */}
-      <div className="relative z-10 p-6">
+      <div className="pointer-events-none relative z-10 p-6">
         <h2 className="font-serif text-3xl font-semibold leading-tight text-white transition-colors group-hover:text-[#fdfbfa]">
           {rec.name}
         </h2>
